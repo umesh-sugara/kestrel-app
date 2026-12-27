@@ -20,7 +20,14 @@ ROLE_NAMES = {
 CLIENTS_PAGE, CLIENT_PAGE = "kestrel/ui/clients.py", "kestrel/ui/client.py"
 QBR_PAGE, ALERTS_PAGE = "kestrel/ui/qbr.py", "kestrel/ui/alerts.py"
 ADMIN_PAGE, NEXT_PAGE = "kestrel/ui/admin.py", "kestrel/ui/whats_next.py"
-MENU = {CLIENTS_PAGE: "Clients", ALERTS_PAGE: "Alert email", NEXT_PAGE: "What's next"}
+HOW_PAGE, EVALUATION_PAGE = "kestrel/ui/how_it_works.py", "kestrel/ui/evaluation.py"
+MENU = {
+    CLIENTS_PAGE: "Clients",
+    ALERTS_PAGE: "Alert email",
+    HOW_PAGE: "How it works",
+    EVALUATION_PAGE: "Evaluation",
+    NEXT_PAGE: "What's next",
+}
 ADMIN_MENU = MENU | {ADMIN_PAGE: "Admin"}
 FILTERS = ("health", "owner")
 
@@ -136,6 +143,10 @@ def money(lakh: float) -> str:
     return f"₹{lakh:,.0f} lakh"
 
 
+def counted(number: int, word: str) -> str:
+    return f"{number} {word}{'' if number == 1 else 's'}"
+
+
 def long_day(day: date) -> str:
     return f"{day.day} {day:%B %Y}"
 
@@ -144,7 +155,7 @@ def renewal(client: ClientView) -> str:
     days = (client.renewal_on - client.as_of).days
     if days < 0:
         return f"Contract ended on {long_day(client.renewal_on)}"
-    return f"Contract ends in {days} day{'' if days == 1 else 's'}, on {long_day(client.renewal_on)}"
+    return f"Contract ends in {counted(days, 'day')}, on {long_day(client.renewal_on)}"
 
 
 def quote(signal: Signal) -> Markup:

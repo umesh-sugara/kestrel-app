@@ -5,12 +5,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 
-from kestrel import access, agents, ai, config, health, privacy, store
+from kestrel import access, agents, ai, config, evaluation, health, privacy, store
 from kestrel.schema import (
     AccountData,
     AccountResult,
     Brief,
     CallResult,
+    Evaluation,
     ProviderState,
     ScanError,
     ScanReport,
@@ -72,6 +73,16 @@ def provider_states(user_id: str) -> dict[str, ProviderState]:
     access.check_admin(user_id)
     providers = ai.Providers()
     return {provider.name: providers.state(provider) for provider in config.PROVIDERS}
+
+
+def last_evaluation(user_id: str) -> Evaluation | None:
+    """How right AI was in the scan that the pages show. For every user, because it names no client."""
+    access.user(user_id)
+    saved = store.latest_scan()
+    if saved is None:
+        return None
+    data = {account_id: store.account_data(account_id, saved.as_of) for account_id in store.accounts()}
+    return evaluation.evaluate(saved, data, store.users().values())
 
 
 def _client(assistant: ai.Assistant, as_of: date) -> tuple[AccountResult | None, ScanError | None]:

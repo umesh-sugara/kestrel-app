@@ -48,7 +48,7 @@ exhaustive = true
 layers = [
   "ui",
   "scan",
-  "agents | qbr | alerts",
+  "agents | qbr | alerts | evaluation",
   "ai | access | health",
   "privacy | store",
   "config",

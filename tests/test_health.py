@@ -166,7 +166,7 @@ def test_the_score_says_which_data_is_missing():
     assert health.score(client(last_note=TODAY), (), TODAY).missing == ()
     assert health.score(client((100,), open_cases=1), (), TODAY).missing == (
         "No earlier orders to compare with",
-        "No call or email in the last 90 days",
+        "No call or email logged in the last 90 days",
     )
 
 
@@ -234,6 +234,20 @@ def test_every_client_gets_a_next_step(account_id, step):
 def test_a_band_lowered_by_a_note_asks_about_that_note():
     result = health.score(client(last_note=TODAY), (signal("second_supplier"),), TODAY)
     assert result.next_step == "Call this week: ask about the warning in the last notes"
+
+
+def test_a_wish_to_buy_more_is_the_next_step_when_nothing_else_waits():
+    wish = (signal("growth_interest"),)
+    step = "They want to buy more. Reply this week"
+    assert health.score(client(last_note=TODAY), wish, TODAY).next_step == step
+    assert health.score(client(last_note=TODAY, open_cases=1), wish, TODAY).next_step == (
+        "Close the 1 open case, then reply to their wish to buy more"
+    )
+
+
+def test_a_wish_to_buy_more_does_not_push_a_warning_aside():
+    signals = (signal("growth_interest"), signal("second_supplier"))
+    assert health.score(client(last_note=TODAY), signals, TODAY).next_step.startswith("Call this week")
 
 
 def test_an_open_case_is_the_next_step_of_a_healthy_client():

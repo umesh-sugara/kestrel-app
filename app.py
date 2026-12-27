@@ -14,6 +14,8 @@ pages = [
     st.Page(parts.CLIENT_PAGE, title="Client", visibility="hidden"),
     st.Page(parts.QBR_PAGE, title="Quarterly review", visibility="hidden"),
     st.Page(parts.ALERTS_PAGE, title="Alert email"),
+    st.Page(parts.HOW_PAGE, title="How it works"),
+    st.Page(parts.EVALUATION_PAGE, title="Evaluation"),
     st.Page(parts.NEXT_PAGE, title="What's next"),
 ]
 # Before the sign-in the Admin page is known too, so that a link to it stays open. After it, that page

@@ -3,6 +3,11 @@
 import ast
 from pathlib import Path
 
+import pytest
+
+from kestrel import config
+from kestrel.schema import ActionKind, Band, CallResult, ProviderState, Section, SignalKind, StepState
+
 ROOT = Path(__file__).parent.parent
 
 
@@ -11,6 +16,24 @@ def test_every_module_is_named_in_the_architecture_document():
     modules = [path.name for path in (ROOT / "kestrel").glob("*.py") if path.name != "__init__.py"]
     assert modules
     assert [name for name in modules if f"`kestrel/{name}`" not in document] == []
+
+
+@pytest.mark.parametrize(
+    ("words", "kinds"),
+    [
+        (config.SIGNAL_NAMES, set(SignalKind)),
+        (config.BAND_NAMES, set(Band)),
+        (config.BAND_COLORS, set(Band)),
+        (config.ACTION_NAMES, set(ActionKind)),
+        (config.SECTION_NAMES, set(Section)),
+        (config.PROVIDER_STATES, set(ProviderState)),
+        (config.WHY_NOT, set(StepState) - {StepState.RAN, StepState.SKIPPED}),
+        (config.CALL_FAILURES, set(CallResult) - {CallResult.OK}),
+    ],
+)
+def test_every_kind_in_the_schema_has_its_words_in_the_settings(words, kinds):
+    """Without them a page breaks on the first client that has the new kind."""
+    assert set(words) == kinds
 
 
 def test_pages_start_a_scan_only_through_the_check_for_an_admin():

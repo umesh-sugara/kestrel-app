@@ -1,13 +1,15 @@
 """The app as a user meets it: sign in, see the own clients with the most urgent on top, open one."""
 
 import re
+import xml.etree.ElementTree as ElementTree
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from kestrel import access, config, qbr, scan, store
-from kestrel.schema import Account, ScanError
+from kestrel.schema import Account, ScanError, Step
 from kestrel.ui import parts
 
 TODAY = date(2026, 12, 1)
@@ -304,7 +306,14 @@ def test_a_quiet_client_shows_what_is_not_known(app):
     sign_in(app, "shah")
     shown = everything_shown(open_client(app, "narmada"))
     assert "Not enough data" in shown
-    assert "No call or email in the last 90 days" in shown
+    assert "No call or email logged in the last 90 days" in shown
+
+
+@pytest.mark.parametrize("account_id", sorted(account.account_id for account in store.read_files()[Account]))
+def test_one_day_is_not_written_as_days(committed_scan, account_id):
+    app = start()
+    sign_in(app, "admin")
+    assert not re.search(r"\b1 days", everything_shown(open_client(app, account_id)))
 
 
 def test_a_client_without_a_scan_still_opens():
@@ -602,10 +611,11 @@ def test_who_has_no_client_in_need_gets_no_email(app):
 
 def test_every_page_leads_to_the_email(app):
     sign_in(app, "shah")
-    for page in (parts.CLIENTS_PAGE, parts.ALERTS_PAGE, parts.NEXT_PAGE):
+    for page in parts.MENU:
         app.switch_page(page)
         app.run()
-        assert {"Clients", "Alert email", "What's next"} <= links(app).keys()
+        assert not app.exception
+        assert set(parts.MENU.values()) <= links(app).keys()
 
 
 def test_done_is_recorded_and_seen_on_all_pages(app):
@@ -704,7 +714,7 @@ def test_an_admin_starts_on_all_clients_like_the_head_of_sales(app):
 
 def test_the_menu_of_an_admin_has_every_page_and_the_admin_page(app):
     sign_in(app, "admin")
-    assert {"Clients", "Alert email", "What's next", "Admin"} <= links(app).keys()
+    assert {*parts.MENU.values(), "Admin"} <= links(app).keys()
     app.switch_page(parts.ADMIN_PAGE)
     app.run()
     assert not app.exception
@@ -875,3 +885,95 @@ def test_everybody_can_read_what_is_mocked_and_how_it_grows(app, user_id):
     for words in ("Mocked today", "Microsoft Entra ID", "10 of 120 reps", "120 of 120 reps", "our proposal"):
         assert words in shown
     assert not any(name in shown for name in SHORT)
+
+
+# --- How it works ---
+
+
+CHARTS = {path.name: path.read_text(encoding="utf-8") for path in Path(parts.__file__).parent.glob("*.svg")}
+USERS = pytest.mark.parametrize("user_id", ["shah", "menon", "admin"])
+
+
+def words_in(chart):
+    return [
+        text.text for text in ElementTree.fromstring(CHARTS[chart]).iter("{http://www.w3.org/2000/svg}text")
+    ]
+
+
+def open_page(app, page, user_id="shah"):
+    sign_in(app, user_id)
+    app.switch_page(page)
+    app.run()
+    assert not app.exception
+    return everything_shown(app)
+
+
+@USERS
+def test_everybody_can_see_how_it_works(app, user_id):
+    shown = open_page(app, parts.HOW_PAGE, user_id)
+    assert len(app.get("image")) == len(CHARTS) == 2
+    for words in ("A person decides", "Nothing is sent", "Mocked", "a score from the numbers"):
+        assert words in shown
+    assert not any(name in shown for name in SHORT)
+
+
+def test_the_page_says_which_ai_services_are_switched_on(app, monkeypatch):
+    assert "Switched on now: Gemini." in open_page(app, parts.HOW_PAGE)
+    monkeypatch.setattr(
+        config, "PROVIDERS", [p.model_copy(update={"enabled": False}) for p in config.PROVIDERS]
+    )
+    app.run()
+    assert "Switched on now: none." in everything_shown(app)
+
+
+def test_the_flow_chart_names_every_ai_step_and_only_modules_that_exist():
+    drawn = words_in("flow.svg")
+    assert {f"AI: {step.value.title()}" for step in Step} <= set(drawn)
+    modules = {word for chart in CHARTS for text in words_in(chart) for word in re.findall(r"\w+\.py", text)}
+    assert modules >= {"store.py", "privacy.py", "agents.py", "health.py", "access.py", "qbr.py", "alerts.py"}
+    assert [name for name in modules if not Path(scan.__file__).with_name(name).exists()] == []
+
+
+def test_the_chart_of_an_ai_step_has_the_services_in_the_order_they_are_asked():
+    names = [provider.name for provider in config.PROVIDERS]
+    assert [text for text in words_in("ai_step.svg") if text in names] == names
+
+
+# --- Evaluation ---
+
+
+@USERS
+def test_everybody_can_see_what_ai_got_right_but_no_client(committed_scan, user_id):
+    app = start()
+    shown = open_page(app, parts.EVALUATION_PAGE, user_id)
+    checks = scan.last_evaluation(user_id).checks
+    assert app.title[0].value == f"{len(checks)} of {len(checks)} checks pass"
+    assert all(check.name in shown for check in checks)
+    assert shown.count(" Pass ") == len(checks) and " Fail " not in shown
+    wanted = ("6 clients and 16 texts", "32 sentences", f"The {len(checks)} checks", "Not measured yet")
+    for words in wanted:
+        assert words in shown
+    assert not any(name in shown for name in SHORT)
+
+
+def test_a_check_that_fails_is_said_in_the_title(committed_scan, monkeypatch):
+    saved = store.latest_scan()
+    lost = saved.model_copy(update={"results": saved.results[1:]})
+    monkeypatch.setattr(store, "latest_scan", lambda: lost)
+    app = start()
+    shown = open_page(app, parts.EVALUATION_PAGE)
+    checks = scan.last_evaluation("shah").checks
+    passed = sum(check.passed for check in checks)
+    assert passed < len(checks)
+    assert app.title[0].value == f"{passed} of {len(checks)} checks pass"
+    assert shown.count(" Fail ") == len(checks) - passed
+
+
+def test_without_ai_the_evaluation_says_that_there_was_nothing_to_check(app):
+    shown = open_page(app, parts.EVALUATION_PAGE)
+    assert "AI wrote nothing in this scan" in shown
+
+
+def test_without_a_scan_there_is_no_evaluation():
+    app = start()
+    assert "no scan yet" in open_page(app, parts.EVALUATION_PAGE)

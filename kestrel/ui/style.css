@@ -48,6 +48,7 @@
 
 .k-panel p,
 .k-panel ul,
+.k-panel ol,
 .k-panel h3 {
   margin: 0;
   padding: 0;
@@ -435,6 +436,47 @@
   list-style: none;
   margin: 0;
   padding: 0.5rem 0;
+}
+
+/* A flow chart does not get smaller than this, so that it can be read. On a phone it moves sideways. */
+
+[class*="st-key-chart_"] {
+  background: #fff;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  overflow-x: auto;
+  padding: 0.75rem;
+}
+
+[class*="st-key-chart_"] img {
+  min-width: 820px;
+}
+
+.k-checks li {
+  align-items: baseline;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 3.25rem 1fr;
+}
+
+.k-checks .k-chip {
+  text-align: center;
+}
+
+.k-steps {
+  counter-reset: step;
+}
+
+.k-steps li {
+  counter-increment: step;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1.25rem minmax(0, 75ch);
+}
+
+.k-steps li::before {
+  content: counter(step);
+  font-weight: 600;
+  text-align: right;
 }
 
 /* A phone: title and "Sign out" on one line, the name below the title, then the menu. */

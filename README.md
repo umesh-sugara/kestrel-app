@@ -2,6 +2,8 @@
 
 Shows a sales rep how healthy each client is, why, and what to do next.
 
+Live app: https://kestrel-account-health.streamlit.app. Pick a demo user, there is no password. If the app is asleep, one button wakes it.
+
 Kestrel Industrial Supplies, its people and its clients are fictional. This is a proof of concept, not a product.
 
 ## What is real and what is mocked
@@ -28,7 +30,11 @@ uv run --no-dev streamlit run app.py
 
 Then open http://localhost:8501 and pick a demo user. No AI key is needed.
 
+All visitors of the live app share one demo database. If somebody answers an alert there, everybody sees the answer until the app restarts.
+
 ## Look inside
+
+Two pages of the app explain it: "How it works" has the flow charts, and "Evaluation" shows what is checked and what nobody has measured yet.
 
 `ARCHITECTURE.md` says what belongs where, and which rules the checks enforce.
 

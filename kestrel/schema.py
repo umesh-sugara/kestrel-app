@@ -107,6 +107,11 @@ class AccountData(Record):
     opportunities: tuple[Opportunity, ...] = ()
 
     @property
+    def texts(self) -> int:
+        """Notes, emails and cases, which AI has to read."""
+        return len(self.activities) + len(self.cases)
+
+    @property
     def open_cases(self) -> tuple[Case, ...]:
         return tuple(case for case in self.cases if case.closed_on is None)
 
@@ -347,6 +352,34 @@ class ScanReport(Record):
     dropped: int  # what the checks refused
     stopped: dict[StepState, int]  # AI steps that did not finish
     providers: dict[str, ProviderUse]
+
+
+class CheckGroup(StrEnum):
+    FINDS = "finds"
+    RULES = "rules"
+    COMPLETE = "complete"
+
+
+class Check(Record):
+    """One thing that we know about the demo data, and whether the scan got it right."""
+
+    group: CheckGroup
+    name: str  # names no client, because every user may read it
+    passed: bool
+
+
+class Evaluation(Record):
+    """How right AI was in one scan. Like the report it has no field for a client."""
+
+    as_of: date
+    finished_at: datetime
+    seconds: float
+    clients: int
+    texts: int
+    sentences: int  # in the summaries
+    refused: int  # findings and sentences that did not pass our checks
+    tokens: int
+    checks: tuple[Check, ...]
 
 
 # --- What people did: only added, never changed ---

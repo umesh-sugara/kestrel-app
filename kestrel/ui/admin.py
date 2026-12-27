@@ -22,7 +22,7 @@ def problems(report: ScanReport) -> list[str]:
         for error in report.errors
     ]
     stopped = [
-        f"{count} AI step{'' if count == 1 else 's'} did not finish, because {config.WHY_NOT[state]}."
+        f"{parts.counted(count, 'AI step')} did not finish, because {config.WHY_NOT[state]}."
         for state, count in report.stopped.items()
     ]
     return failed + stopped
@@ -112,7 +112,7 @@ def run_scan(user_id: str) -> None:
     except scan.NotStarted as error:
         st.error(f"The scan did not start. {error}. The last good scan stays.")
         return
-    clients = f"{report.clients} client{'' if report.clients == 1 else 's'}"
+    clients = parts.counted(report.clients, "client")
     if report.saved:
         st.success(f"The new scan of {clients} is saved.")
         return

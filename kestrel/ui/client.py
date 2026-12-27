@@ -36,7 +36,7 @@ def record_names(client: ClientView) -> dict[str, str]:
     names |= {row.orders_id: f"Orders {row.quarter}, {parts.money(row.value_lakh)}" for row in client.orders}
     for row in client.deliveries:
         late = row.days_late(client.as_of)
-        state = f"{late} days late" if late else "on time"
+        state = f"{parts.counted(late, 'day')} late" if late else "on time"
         names[row.delivery_id] = f"Delivery promised for {parts.long_day(row.promised_on)}, {state}"
     names |= {case.case_id: f"Case “{case.subject}”" for case in client.cases}
     names |= {deal.opportunity_id: f"Deal “{deal.name}”" for deal in client.open_deals}
@@ -232,14 +232,16 @@ def show_open_work(client: ClientView) -> None:
         (
             f"{case.opened_on.day} {case.opened_on:%b}",
             case.subject,
-            f"Open for {(client.as_of - case.opened_on).days} days",
+            f"Open for {parts.counted((client.as_of - case.opened_on).days, 'day')}",
         )
         for case in client.open_cases
     ]
     for deal in client.open_deals:
         late = (client.as_of - deal.close_on).days
         state = (
-            f"{late} days past its close date" if late > 0 else f"closes on {parts.long_day(deal.close_on)}"
+            f"{parts.counted(late, 'day')} past its close date"
+            if late > 0
+            else f"closes on {parts.long_day(deal.close_on)}"
         )
         items.append(("Deal", f"{deal.name}, {parts.money(deal.value_lakh)}", f"{deal.stage}, {state}"))
     if not items:

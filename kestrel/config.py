@@ -17,6 +17,9 @@ from kestrel.schema import (
 # The extract was taken on this day. With live data this would be today.
 DATA_AS_OF = date(2026, 12, 1)
 
+# Letters in the words that AI copies as a proof. Shorter ones would be found in almost any text.
+SHORTEST_QUOTE = 8
+
 # Points per part of the score.
 ORDERS_POINTS = 60
 SUPPORT_POINTS = 25

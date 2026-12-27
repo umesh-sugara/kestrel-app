@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 HIDDEN = "[private detail removed]"
+NOT_SHOWN = "[words not shown]"  # they belong to an order to AI, or may belong to one
 
 # Nine or more digits with anything but letters between them.
 PHONE = re.compile(r"(?:\+\s?)?\(?\d(?:[\W_]{0,20}\d){8,}")
@@ -83,7 +84,7 @@ WORK_WORDS = re.compile(
 
 
 def clean(text: str) -> str:
-    """The text without phone numbers and addresses. Names of people stay."""
+    """The text without phone numbers and email addresses. Names of people stay."""
     return _without_contacts(plain(text))
 
 
@@ -118,8 +119,15 @@ def _without_contacts(normal: str) -> str:
 
 
 def _without_phones(text: str) -> str:
-    return CALLED.sub(r"\1[phone removed]", PHONE.sub(_unless_a_list, text))
+    return CALLED.sub(
+        lambda found: found[1] + _removed(found[0][len(found[1]) :]), PHONE.sub(_unless_a_list, text)
+    )
 
 
 def _unless_a_list(numbers: re.Match) -> str:
-    return numbers[0] if SHORT_NUMBERS.fullmatch(numbers[0].lstrip("(")) else "[phone removed]"
+    return numbers[0] if SHORT_NUMBERS.fullmatch(numbers[0].lstrip("(")) else _removed(numbers[0])
+
+
+def _removed(number: str) -> str:
+    """A bracket that opens before the number and closes behind it stays."""
+    return "([phone removed]" if number.startswith("(") and ")" not in number else "[phone removed]"

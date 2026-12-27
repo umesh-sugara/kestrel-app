@@ -36,6 +36,14 @@ def saved(tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def committed_scan(saved):
+    """The scan in git, which the public app shows. A real model has made it."""
+    saved.mkdir()
+    shutil.copy(store.ROOT / "saved" / "kestrel.db", saved)
+    return store.latest_scan()
+
+
+@pytest.fixture
 def copied_data(tmp_path, monkeypatch):
     """A copy of the source files that a test may break."""
     shutil.copytree(store.DATA, tmp_path / "data")

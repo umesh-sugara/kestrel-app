@@ -176,7 +176,7 @@ def _view(account: Account, scan: ScanRun | None) -> ClientView:
         deliveries=data.deliveries,
         cases=[case.model_copy(update={"subject": privacy.shown(case.subject)}) for case in data.cases],
         open_deals=[deal.model_copy(update={"name": privacy.shown(deal.name)}) for deal in data.open_deals],
-        texts=len(data.activities) + len(data.cases),
+        texts=data.texts,
         result=results.get(account.account_id),
         actions=store.actions(account.account_id),
     )

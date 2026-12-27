@@ -1,15 +1,15 @@
 """Score and band of one client. Plain arithmetic, no AI: the same records always give the same score."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 
 from kestrel import config, privacy
-from kestrel.schema import AccountData, Band, HealthScore, Opportunity, ScorePart, Signal
+from kestrel.schema import AccountData, Band, HealthScore, Opportunity, ScorePart, Signal, SignalKind
 
 BEST_FIRST = list(config.BAND_FLOORS)
 
 
-def score(data: AccountData, signals: Iterable[Signal], as_of: date) -> HealthScore:
+def score(data: AccountData, signals: Sequence[Signal], as_of: date) -> HealthScore:
     average = _own_average(data)
     change = data.orders[-1].value_lakh / average - 1 if average else None
     parts = [part for part in (_orders(data, change), _support(data), _deals(data, as_of)) if part]
@@ -28,7 +28,7 @@ def score(data: AccountData, signals: Iterable[Signal], as_of: date) -> HealthSc
         parts=parts,
         order_change=change,
         order_gap=data.orders[-1].value_lakh - average if average else None,
-        next_step=_next_step(data, band, parts, as_of),
+        next_step=_next_step(data, signals, band, parts, as_of),
         missing=_missing(change, talked),
         lowered_by=lowered_by,
     )
@@ -95,7 +95,7 @@ def _deals(data: AccountData, as_of: date) -> ScorePart | None:
     )
 
 
-def _lower(band: Band, signals: Iterable[Signal]) -> tuple[Band, str | None]:
+def _lower(band: Band, signals: Sequence[Signal]) -> tuple[Band, str | None]:
     """One serious signal lowers the band by one, and at least to "attention". More of them do not add up."""
     serious = next((signal for signal in signals if signal.kind in config.SERIOUS_SIGNALS), None)
     if serious is None or band is Band.DANGER:
@@ -104,7 +104,9 @@ def _lower(band: Band, signals: Iterable[Signal]) -> tuple[Band, str | None]:
     return max(one_lower, Band.ATTENTION, key=BEST_FIRST.index), serious.source_id
 
 
-def _next_step(data: AccountData, band: Band, parts: Iterable[ScorePart], as_of: date) -> str:
+def _next_step(
+    data: AccountData, signals: Sequence[Signal], band: Band, parts: Iterable[ScorePart], as_of: date
+) -> str:
     """What the sales rep should do first. Code writes it, so every client has one, also without AI."""
     if band in (Band.DANGER, Band.ATTENTION):
         return f"Call this week: {_what_to_ask(data, parts)}"
@@ -118,7 +120,12 @@ def _next_step(data: AccountData, band: Band, parts: Iterable[ScorePart], as_of:
         return f"Agree a new close date for {privacy.shown(first_deal.name)}"
     if (ends_on - as_of).days <= config.RENEWAL_SOON_DAYS:
         return f"Start the renewal talk, the contract ends on {_day(ends_on)}"
-    return f"Close the {_count_cases(data)}" if data.open_cases else "Nothing urgent. Keep in touch"
+    wants_more = any(signal.kind is SignalKind.GROWTH_INTEREST for signal in signals)
+    if data.open_cases:
+        return f"Close the {_count_cases(data)}" + (
+            ", then reply to their wish to buy more" if wants_more else ""
+        )
+    return "They want to buy more. Reply this week" if wants_more else "Nothing urgent. Keep in touch"
 
 
 def _what_to_ask(data: AccountData, parts: Iterable[ScorePart]) -> str:
@@ -144,5 +151,5 @@ def _missing(change: float | None, talked: bool) -> list[str]:
     if change is None:
         missing.append("No earlier orders to compare with")
     if not talked:
-        missing.append(f"No call or email in the last {config.QUIET_DAYS} days")
+        missing.append(f"No call or email logged in the last {config.QUIET_DAYS} days")
     return missing

@@ -192,14 +192,14 @@ def test_the_same_answer_on_another_day_is_a_new_one(monkeypatch):
     assert [action.kind for action in saved] == [ActionKind.DONE]
 
 
-@pytest.mark.parametrize("note", ["Ask Mr Reddy on 90000 00000", "He is in hospital until May"])
+@pytest.mark.parametrize("note", ["Ask Mr Reddy on 90000 00001", "He is in hospital until May"])
 def test_a_private_detail_in_a_note_is_not_saved(note, saved):
     scan.run(TODAY)
     access.record_action("shah", "deccan", ActionKind.DONE, note)
     [action] = actions("shah", "deccan")
     assert "removed]" in action.note
     content = (saved / "kestrel.db").read_bytes()
-    assert b"98480" not in content and b"hospital" not in content
+    assert b"90000 00001" not in content and b"hospital" not in content
 
 
 def test_a_long_note_is_cut():

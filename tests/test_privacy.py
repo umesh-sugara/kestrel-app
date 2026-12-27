@@ -209,6 +209,11 @@ def test_ordinary_business_is_not_private(text):
     [
         ("Hygienic fittings", "Hygienic fittings"),
         ("Fittings, call 90000 00000", "Fittings, call [phone removed]"),
+        ("Call him (90000 00000) today", "Call him ([phone removed]) today"),
+        ("Call him (2654 3210) today", "Call him ([phone removed]) today"),
+        ("Fittings (+91 90000 00000)", "Fittings ([phone removed])"),
+        ("Call (90000) 00000 today", "Call [phone removed] today"),
+        ("Call him on (265) 4321 today", "Call him on [phone removed] today"),
         ("Fittings after his surgery", privacy.HIDDEN),
     ],
 )

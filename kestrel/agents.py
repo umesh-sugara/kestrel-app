@@ -28,8 +28,6 @@ from kestrel.schema import (
     StepState,
 )
 
-SHORTEST_QUOTE = 8  # characters; a shorter one would be found in almost any text
-NOT_SHOWN = "[words not shown]"  # they belong to an order to AI, or may belong to one
 LAKH = 100_000
 
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
@@ -165,7 +163,7 @@ def find_signals(assistant: Assistant, data: AccountData) -> list[Signal]:
             assistant.dropped += 1
             continue
         changes = {
-            "quote": NOT_SHOWN if not sentences or not (is_order or all(orders)) else signal.quote,
+            "quote": privacy.NOT_SHOWN if not sentences or not (is_order or all(orders)) else signal.quote,
             "has_personal_details": signal.has_personal_details
             or any(privacy.has_private_details(sentence) for sentence in sentences),
         }
@@ -290,7 +288,7 @@ def _sentences(text: str, quote: str) -> set[str]:
     sentences = [_plain(sentence) for sentence in SENTENCE_END.split(text)]
     quote, whole = _plain(quote).strip(" .\"'"), " ".join(sentences)
     start = whole.find(quote)
-    if len(quote) < SHORTEST_QUOTE or start < 0:
+    if len(quote) < config.SHORTEST_QUOTE or start < 0:
         return set()
     touched, position = set(), 0
     for sentence in sentences:
