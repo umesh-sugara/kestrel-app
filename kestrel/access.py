@@ -12,6 +12,7 @@ from kestrel.schema import (
     AlertAction,
     CallResult,
     ClientView,
+    LoggedText,
     ProviderUse,
     Role,
     ScanReport,
@@ -166,6 +167,7 @@ def _view(account: Account, scan: ScanRun | None) -> ClientView:
     owner = store.users().get(account.owner_id)
     results = {result.account_id: result for result in scan.results} if scan else {}
     return ClientView(
+        origin=account.origin,
         account_id=account.account_id,
         name=account.name,
         territory=account.territory,
@@ -176,6 +178,7 @@ def _view(account: Account, scan: ScanRun | None) -> ClientView:
         deliveries=data.deliveries,
         cases=[case.model_copy(update={"subject": privacy.shown(case.subject)}) for case in data.cases],
         open_deals=[deal.model_copy(update={"name": privacy.shown(deal.name)}) for deal in data.open_deals],
+        logged=[LoggedText(**text.model_dump(exclude={"account_id", "body"})) for text in data.activities],
         texts=data.texts,
         result=results.get(account.account_id),
         actions=store.actions(account.account_id),

@@ -29,20 +29,6 @@ def show_top(client: ClientView) -> None:
     )
 
 
-def record_names(client: ClientView) -> dict[str, str]:
-    """What the ID of a record means to a person."""
-    names = {client.account_id: "Client record"}
-    names |= {signal.source_id: parts.source(signal) for signal in client.result.signals}
-    names |= {row.orders_id: f"Orders {row.quarter}, {parts.money(row.value_lakh)}" for row in client.orders}
-    for row in client.deliveries:
-        late = row.days_late(client.as_of)
-        state = f"{parts.counted(late, 'day')} late" if late else "on time"
-        names[row.delivery_id] = f"Delivery promised for {parts.long_day(row.promised_on)}, {state}"
-    names |= {case.case_id: f"Case “{case.subject}”" for case in client.cases}
-    names |= {deal.opportunity_id: f"Deal “{deal.name}”" for deal in client.open_deals}
-    return names
-
-
 def evidence(names: list[str]) -> Markup:
     """The records behind a point. A long list opens with a click, so that a point stays quick to read."""
     if len(names) <= config.EVIDENCE_SHOWN:
@@ -65,7 +51,7 @@ def show_brief(client: ClientView) -> None:
         reason = config.WHY_NOT[failed[0]] if failed else "no statement passed the checks"
         st.info(f"There is no AI summary in this scan, because {reason}. The score below does not need AI.")
         return
-    names = record_names(client)
+    names = parts.record_names(client)
     points = {
         section: [point for point in result.brief.points if point.section is section] for section in Section
     }

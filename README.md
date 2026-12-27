@@ -34,7 +34,7 @@ All visitors of the live app share one demo database. If somebody answers an ale
 
 ## Look inside
 
-Two pages of the app explain it: "How it works" has the flow charts, and "Evaluation" shows what is checked and what nobody has measured yet.
+Three pages of the app explain it: "Data" shows the records platform by platform, which ones are made up, and how they come together for one client. "How it works" has the flow charts, and "Evaluation" shows what is checked and what nobody has measured yet.
 
 `ARCHITECTURE.md` says what belongs where, and which rules the checks enforce.
 

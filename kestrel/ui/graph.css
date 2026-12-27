@@ -1,0 +1,132 @@
+/* The knowledge graph of the page "Data". Platforms and their records share a color. Red costs points. */
+
+:host {
+  color: var(--st-text-color);
+  font-family: var(--st-font);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Two lines are always free, so that the graph does not jump when the words change. */
+
+.words {
+  border-left: 4px solid var(--st-primary-color);
+  box-sizing: border-box;
+  margin: 0 0 0.75rem;
+  min-height: 3em;
+  overflow-wrap: anywhere;
+  padding-left: 0.75rem;
+}
+
+/* The graph does not get smaller than this, so that it can be read. In a narrow window it moves sideways. */
+
+.graph {
+  background: #fff;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  box-sizing: border-box;
+  overflow-x: auto;
+  padding: 0.75rem;
+}
+
+svg {
+  display: block;
+  height: auto;
+  min-width: 900px;
+  width: 100%;
+}
+
+text {
+  fill: currentColor;
+  font-size: 13px;
+}
+
+.head {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.box {
+  --side: #6b7a89;
+  cursor: pointer;
+}
+
+.box rect {
+  fill: color-mix(in srgb, var(--side) 7%, #fff);
+  stroke: var(--side);
+  stroke-width: 1.2;
+}
+
+.salesforce {
+  --side: #1d4ed8;
+}
+
+.quoting {
+  --side: #a16207;
+}
+
+.outlook {
+  --side: #7c3aed;
+}
+
+.code.costs,
+.sign.costs {
+  --side: var(--costs);
+}
+
+.sign rect {
+  stroke-dasharray: 5 3;
+}
+
+.health rect {
+  fill: var(--health);
+  stroke: var(--health);
+}
+
+.health text {
+  fill: var(--on-health);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.band {
+  font-family: var(--st-heading-font);
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.line {
+  fill: none;
+  stroke: #9fadb9;
+  stroke-width: 1.2;
+}
+
+.line.costs {
+  stroke: var(--costs);
+  stroke-width: 1.6;
+}
+
+/* After a click only what is linked to the box stays strong. */
+
+.following :is(.box, .line):not(.linked) {
+  opacity: 0.14;
+}
+
+.following .line.linked {
+  stroke-width: 2.4;
+}
+
+.box:hover rect,
+.chosen rect {
+  stroke-width: 3;
+}
+
+.box:focus {
+  outline: 0;
+}
+
+.box:focus-visible rect {
+  stroke: var(--st-text-color);
+  stroke-width: 3.5;
+}

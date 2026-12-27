@@ -21,9 +21,11 @@ CLIENTS_PAGE, CLIENT_PAGE = "kestrel/ui/clients.py", "kestrel/ui/client.py"
 QBR_PAGE, ALERTS_PAGE = "kestrel/ui/qbr.py", "kestrel/ui/alerts.py"
 ADMIN_PAGE, NEXT_PAGE = "kestrel/ui/admin.py", "kestrel/ui/whats_next.py"
 HOW_PAGE, EVALUATION_PAGE = "kestrel/ui/how_it_works.py", "kestrel/ui/evaluation.py"
+DATA_PAGE = "kestrel/ui/data.py"
 MENU = {
     CLIENTS_PAGE: "Clients",
     ALERTS_PAGE: "Alert email",
+    DATA_PAGE: "Data",
     HOW_PAGE: "How it works",
     EVALUATION_PAGE: "Evaluation",
     NEXT_PAGE: "What's next",
@@ -170,6 +172,23 @@ def quote(signal: Signal) -> Markup:
 
 def source(signal: Signal) -> str:
     return f"{config.SOURCE_NAMES[signal.source_kind]} of {long_day(signal.seen_on)}"
+
+
+def record_names(client: ClientView) -> dict[str, str]:
+    """What the ID of a record means to a person."""
+    names = {client.account_id: "Client record"}
+    names |= {
+        text.activity_id: f"{config.SOURCE_NAMES[text.kind]} of {long_day(text.happened_on)}"
+        for text in client.logged
+    }
+    names |= {row.orders_id: f"Orders {row.quarter}, {money(row.value_lakh)}" for row in client.orders}
+    for row in client.deliveries:
+        late = row.days_late(client.as_of)
+        state = f"{counted(late, 'day')} late" if late else "on time"
+        names[row.delivery_id] = f"Delivery promised for {long_day(row.promised_on)}, {state}"
+    names |= {case.case_id: f"Case “{case.subject}”" for case in client.cases}
+    names |= {deal.opportunity_id: f"Deal “{deal.name}”" for deal in client.open_deals}
+    return names
 
 
 def show_client_link(account_id: str, label: str) -> None:

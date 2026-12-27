@@ -10,8 +10,9 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from kestrel import access, config, qbr, scan, store
-from kestrel.schema import Account, ScanError, Step
+from kestrel.schema import Account, Activity, Case, Delivery, Opportunity, ScanError, Step, User
 from kestrel.ui import cards, parts
+from kestrel.ui.graph import drawing as draw_graph
 
 TODAY = date(2026, 12, 1)
 NAMES = {account.name for account in store.read_files()[Account]}
@@ -886,6 +887,276 @@ def test_everybody_can_read_what_is_mocked_and_how_it_grows(app, user_id):
     for words in ("Mocked today", "Microsoft Entra ID", "10 of 120 reps", "120 of 120 reps", "our proposal"):
         assert words in shown
     assert not any(name in shown for name in SHORT)
+
+
+# --- Data ---
+
+
+PLATFORMS = ["Salesforce", "Quoting tool", "Outlook", "Slack", "Microsoft Entra ID"]
+CLIENT_IDS = sorted(account.account_id for account in store.read_files()[Account])
+
+
+def open_data(app, user_id="menon", client=None):
+    """The words of the page, and the drawing of the graph as a tree of shapes."""
+    shown = open_page(app, parts.DATA_PAGE, user_id)
+    if client:
+        app.selectbox[0].set_value(client).run()
+        assert not app.exception
+        shown = everything_shown(app)
+    return shown, graph_on(app)
+
+
+def graph_on(app):
+    [graph] = app.get("bidi_component")
+    return ElementTree.fromstring(json.loads(graph.proto.json)["drawing"])
+
+
+def boxes_in(graph):
+    return {box.get("data-box"): box for box in graph.iter(f"{SVG}g") if box.get("data-box")}
+
+
+def lines_in(graph):
+    return {(line.get("data-from"), line.get("data-to")) for line in graph.iter(f"{SVG}path")}
+
+
+def table_of(app, title):
+    return next(text for text in pieces(app) if text.strip().startswith(title))
+
+
+@pytest.mark.parametrize("user_id", ["shah", "kapoor", "menon", "admin"])
+def test_everybody_sees_the_data_of_the_own_clients_by_platform(committed_scan, user_id):
+    app = start()
+    shown, graph = open_data(app, user_id)
+    assert [tab.label for tab in app.tabs] == PLATFORMS
+    own = {client.name.split()[0] for client in access.list_clients(user_id)}
+    drawn = ElementTree.tostring(graph, encoding="unicode")
+    assert {name for name in SHORT if name in shown + drawn} == own
+    assert {name.split()[0] for name in app.selectbox[0].options} == own
+    assert "Mocked" in shown and "Not read" in table_of(app, "Five systems")
+
+
+def test_every_record_is_on_the_page_of_the_head_of_sales(committed_scan):
+    app = start()
+    open_data(app)
+    records = store.read_files()
+    tables = {
+        "Clients": Account,
+        "Open deals": Opportunity,
+        "Support cases": Case,
+        "Deliveries": Delivery,
+        "Demo users": User,
+    }
+    for title, record_type in tables.items():
+        rows = re.findall("Case study|Made up", table_of(app, title))
+        wanted = {"case": "Case study", "synthetic": "Made up"}
+        assert sorted(rows) == sorted(wanted[row.origin] for row in records[record_type]), title
+    assert "42 38 29 21 Case study" in table_of(app, "Orders per quarter")
+    assert "14 October 2026" in table_of(app, "Notes of calls")
+    assert "27 November 2026" in table_of(app, "Emails")
+
+
+def test_the_page_counts_what_is_from_the_case_and_what_is_made_up(committed_scan):
+    app = start()
+    shown, _ = open_data(app)
+    records = [row for rows in store.read_files().values() for row in rows]
+    made_up = sum(row.origin == "synthetic" for row in records)
+    assert f"{len(records) - made_up} records come from the case study, {made_up} are made up" in shown
+    row_ends = r" (\d+)(?= (?:Quoting|Outlook|Slack|Microsoft) | $)"
+    counts = [int(number) for number in re.findall(row_ends, table_of(app, "Five systems"))]
+    assert (len(counts), sum(counts)) == (5, len(records))
+
+
+def test_a_made_up_order_is_marked_too(copied_data):
+    file = copied_data / "quarter_orders.csv"
+    file.write_text(file.read_text("utf-8").replace("case,ord_deccan_q2", "synthetic,ord_deccan_q2"), "utf-8")
+    app = start()
+    open_data(app)
+    assert "42 38 29 21 Partly made up" in table_of(app, "Orders per quarter")
+
+
+@pytest.mark.parametrize(
+    ("file", "record", "title", "box"),
+    [
+        ("accounts", "deccan", "Clients", "deccan_record"),
+        ("opportunities", "opp_deccan", "Open deals", "opp_deccan"),
+        ("cases", "case_deccan_1", "Support cases", "case_deccan_1"),
+        ("activities", "note_deccan_1", "Notes of calls", "note_deccan_1"),
+        ("activities", "mail_deccan_1", "Emails", "mail_deccan_1"),
+    ],
+)
+def test_every_made_up_record_is_marked_in_its_table_and_in_the_graph(copied_data, file, record, title, box):
+    path = copied_data / f"{file}.csv"
+    path.write_text(path.read_text("utf-8").replace(f"case,{record},", f"synthetic,{record},"), "utf-8")
+    app = start()
+    _, graph = open_data(app, client="deccan")
+    assert table_of(app, title).count("Made up") == 1
+    assert boxes_in(graph)[box].get("data-words").endswith("From: made up.")
+
+
+def test_the_page_says_which_days_the_case_does_not_give(committed_scan):
+    app = start()
+    shown, _ = open_data(app)
+    assert "Where the case gives no exact day, we chose one" in shown
+    assert "only the month. We took its last day" in table_of(app, "Clients")
+    assert "quarters without dates. We chose the dates" in table_of(app, "Orders per quarter")
+    assert "logged in Salesforce, without a day. We chose the day" in table_of(app, "Emails")
+
+
+def test_the_boxes_say_what_the_score_does(committed_scan):
+    app = start()
+    _, graph = open_data(app, client="konark")
+    boxes = boxes_in(graph)
+    assert "no record to link it to" in boxes["support"].get("data-words")
+    assert "can become the next step" in boxes["contract"].get("data-words")
+    for client in access.list_clients("menon"):
+        words = {name: box.get("data-words") for name, box in boxes_in(tree_of(client)).items()}
+        labels = {name: box.find(f"{SVG}text").text for name, box in boxes_in(tree_of(client)).items()}
+        lost = [int(label[1:].split(":")[0]) for label in labels.values() if label.startswith("−")]
+        if client.score.points is not None:
+            assert client.score.points == 100 - sum(lost), client.name
+        for part in client.score.parts:
+            assert f"{part.points:.0f} of {part.out_of} points" in words[part.name]
+
+
+def tree_of(client):
+    return ElementTree.fromstring(str(draw_graph(client)))
+
+
+def test_a_score_without_a_deal_says_how_it_was_scaled(committed_scan):
+    client = access.open_client("menon", "malabar")
+    without = [part for part in client.score.parts if part.name != "deals"]
+    score = client.score.model_copy(update={"parts": without, "points": 94})
+    result = client.result.model_copy(update={"score": score})
+    words = boxes_in(tree_of(client.model_copy(update={"result": result})))["client"].get("data-words")
+    assert "score 94 of 100" in words and "80 of 85 points, scaled to 100" in words
+    assert "scaled" not in boxes_in(tree_of(client))["client"].get("data-words")
+
+
+@pytest.mark.parametrize("client", CLIENT_IDS)
+def test_the_page_never_shows_a_full_note_or_a_private_detail(committed_scan, client):
+    app = start()
+    shown, graph = open_data(app, client=client)
+    everything = shown + ElementTree.tostring(graph, encoding="unicode")
+    for words in ("90000", "medical", "surgery", "wife", "low risk", "maximum available", "Regards"):
+        assert words not in everything
+    for note in store.read_files()[Activity]:
+        assert note.body[:25] not in everything
+
+
+@pytest.mark.parametrize("client", CLIENT_IDS)
+def test_the_graph_has_every_record_and_exactly_the_links_of_the_scan(committed_scan, client):
+    app = start()
+    _, graph = open_data(app, client=client)
+    boxes, lines = boxes_in(graph), lines_in(graph)
+    data = store.account_data(client, TODAY)
+    logged = [text.activity_id for text in data.activities]
+    records = [client + "_record", *logged]
+    records += [row.orders_id for row in data.orders] + [row.delivery_id for row in data.deliveries]
+    records += [row.case_id for row in data.cases] + [row.opportunity_id for row in data.opportunities]
+    assert {end for line in lines for end in line} <= boxes.keys()
+    assert set(records) <= boxes.keys()
+    quoted = {row.orders_id for row in data.orders} | {row.delivery_id for row in data.deliveries}
+    emails = {text.activity_id for text in data.activities if text.kind == "email"}
+    for record in records:
+        platform = "Quoting tool" if record in quoted else "Outlook" if record in emails else "Salesforce"
+        assert [start for start, end in lines if end == record] == [platform], record
+    result = next(result for result in committed_scan.results if result.account_id == client)
+    for part in result.score.parts:
+        assert {start for start, end in lines if end == part.name} == set(part.evidence_ids)
+        assert (part.name, "client") in lines
+    for kind in {signal.kind for signal in result.signals}:
+        found_in = {signal.source_id for signal in result.signals if signal.kind is kind}
+        assert {start for start, end in lines if end == kind} == found_in
+
+
+def test_an_order_to_ai_leads_nowhere_in_the_graph(committed_scan):
+    app = start()
+    _, graph = open_data(app, client="deccan")
+    order = "instruction_to_ai"
+    assert "ignored" in boxes_in(graph)[order].get("data-words")
+    assert not [end for start, end in lines_in(graph) if start == order]
+
+
+def test_only_what_costs_points_has_a_red_line_to_the_health(committed_scan):
+    app = start()
+    _, graph = open_data(app, client="thar")
+    red = [
+        line.get("data-from")
+        for line in graph.iter(f"{SVG}path")
+        if line.get("data-to") == "client" and "costs" in line.get("class")
+    ]
+    assert sorted(red) == ["deals", "orders", "support"]
+
+
+def test_a_sign_that_lowered_the_health_has_a_red_line(fake_ai):
+    sign = {
+        "kind": "second_supplier",
+        "source_id": "note_thar_1",
+        "quote": "PO stuck in their finance approval",
+        "has_personal_details": False,
+    }
+    fake_ai.by_step(signal=lambda texts: {"signals": [sign] if "thar" in texts[0]["id"] else []})
+    scan.run(TODAY)
+    _, graph = open_data(start(), client="thar")
+    [line] = [line for line in graph.iter(f"{SVG}path") if line.get("data-from") == "second_supplier"]
+    assert "costs" in line.get("class")
+    assert "lowered the health" in boxes_in(graph)["second_supplier"].get("data-words")
+
+
+def test_names_from_the_data_fit_into_the_graph_and_cannot_add_html(app, monkeypatch):
+    name = "<b>Deccan</b> & Sons International Steel Fabrication and Trading Company"
+    change_account(monkeypatch, "deccan", name=name)
+    _, graph = open_data(app, client="deccan")
+    client = boxes_in(graph)["client"]
+    assert client.get("data-words").startswith(name)
+    assert max(len(text.text) for text in client.iter(f"{SVG}text")) <= 26
+
+
+def test_words_of_a_record_cannot_add_html_to_the_graph(committed_scan):
+    client = access.open_client("menon", "thar")
+    bad = '<script>"A" & B</script>'
+    cases = tuple(case.model_copy(update={"subject": bad}) for case in client.cases)
+    changed = client.model_copy(update={"cases": cases, "owner": bad})
+    graph = tree_of(changed)
+    assert not list(graph.iter("script")) + list(graph.iter(f"{SVG}script"))
+    assert bad in boxes_in(graph)[cases[0].case_id].get("data-words")
+    assert bad in boxes_in(graph)["thar_record"].get("data-words")
+
+
+def test_a_scan_that_names_a_record_we_no_longer_have_does_not_stop_the_page(committed_scan):
+    client = access.open_client("menon", "thar")
+    graph = tree_of(client.model_copy(update={"logged": (), "orders": client.orders[1:]}))
+    assert not {end for line in lines_in(graph) for end in line} - boxes_in(graph).keys()
+
+
+def test_the_boxes_of_the_graph_do_not_lie_on_each_other(committed_scan):
+    app = start()
+    open_data(app)
+    for client in CLIENT_IDS:
+        app.selectbox[0].set_value(client).run()
+        places = {}
+        for box in boxes_in(graph_on(app)).values():
+            shape = box.find(f"{SVG}rect")
+            top = float(shape.get("y"))
+            places.setdefault(shape.get("x"), []).append((top, top + float(shape.get("height"))))
+        assert len(places) == 4
+        for column in places.values():
+            column.sort()
+            assert all(upper[1] < lower[0] for upper, lower in zip(column, column[1:], strict=False)), client
+
+
+def test_without_a_scan_the_data_is_still_there():
+    app = start()
+    shown, graph = open_data(app, client="deccan")
+    assert "no scan" in shown
+    assert "Not scored" in boxes_in(graph)["client"].get("data-words")
+    assert "ord_deccan_q1" in boxes_in(graph)
+
+
+def test_a_client_without_any_email_or_deal_says_so(committed_scan):
+    app = start()
+    shown, _ = open_data(app, "das")
+    assert "No email of your clients is logged" in shown
 
 
 # --- How it works ---

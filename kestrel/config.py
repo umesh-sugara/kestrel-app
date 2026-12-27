@@ -111,6 +111,9 @@ SECTION_NAMES = {
 }
 SOURCE_NAMES = {"call": "Call", "email": "Email", "case": "Case"}
 
+# Where a record comes from.
+ORIGIN_NAMES = {"case": "Case study", "synthetic": "Made up"}
+
 # Why an AI step did not finish, as the end of "..., because".
 WHY_NOT = {
     StepState.NOT_READY: "no AI service was ready",

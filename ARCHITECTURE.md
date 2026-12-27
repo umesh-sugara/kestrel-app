@@ -48,7 +48,7 @@ Every source record has its own ID. Every signal and every sentence from AI carr
 | `kestrel/scan.py` | The nightly job from start to end, several clients at the same time, and the same job started by an admin on the page. A dry run saves nothing. Also gives the saved scan and the records to the evaluation |
 | `kestrel/qbr.py` | QBR content and its Excel file, used by both the page and the download |
 | `kestrel/alerts.py` | Who gets which alert, its text, and how long an alert stays quiet after somebody acted on it |
-| `kestrel/ui/` | One file per page, `parts.py` for pieces used on two or more pages, `style.css` for the look of our own HTML, and what the page “How it works” needs: its two flow charts, drawn by hand as SVG, `cards.py` with the words of the card behind each step, and `chart.html`, `chart.css` and `chart.js`, which open the cards in the browser |
+| `kestrel/ui/` | One file per page, `parts.py` for pieces used on two or more pages, `style.css` for the look of our own HTML, and what the page “How it works” needs: its two flow charts, drawn by hand as SVG, `cards.py` with the words of the card behind each step, and `chart.html`, `chart.css` and `chart.js`, which open the cards in the browser. For the page “Data”, `graph.py`, `graph.css` and `graph.js` draw the knowledge graph of one client from the links that the records already have |
 | `data/` | Source records. The `origin` column says `case` or `synthetic` |
 | `saved/` | `kestrel.db`, the SQLite database: loaded source records, scans and human actions. In git, because the public app shows a finished scan |
 | `.streamlit/config.toml` | Colors, fonts and the server settings of the app |

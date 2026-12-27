@@ -16,8 +16,11 @@ class Record(BaseModel):
 # --- Source records: Kestrel's own data, only read ---
 
 
+Origin = Literal["case", "synthetic"]  # from the case study, or made up by us
+
+
 class Source(Record):
-    origin: Literal["case", "synthetic"]  # from the case study, or made up by us
+    origin: Origin
 
 
 class Role(StrEnum):
@@ -408,9 +411,19 @@ class AlertAction(Record):
 # --- Views: built when a page asks, never saved ---
 
 
+class LoggedText(Record):
+    """That there was a call or an email, and when. It has no field for the text."""
+
+    origin: Origin
+    activity_id: str
+    kind: Literal["call", "email"]
+    happened_on: date
+
+
 class ClientView(Record):
     """What a page may show about one client. Of a note it has only the short quotes of the signals."""
 
+    origin: Origin
     account_id: str
     name: str
     territory: str
@@ -421,6 +434,7 @@ class ClientView(Record):
     deliveries: tuple[Delivery, ...]
     cases: tuple[Case, ...]
     open_deals: tuple[Opportunity, ...]
+    logged: tuple[LoggedText, ...]
     texts: int  # notes, emails and cases that AI had to read
     result: AccountResult | None  # None when no scan has scored this client
     actions: tuple[AlertAction, ...]  # the newest first

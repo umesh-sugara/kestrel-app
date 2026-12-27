@@ -119,6 +119,15 @@ def test_a_view_never_carries_the_text_of_a_note():
         assert note[:25] not in everything
 
 
+def test_a_view_names_every_call_and_email_and_where_it_comes_from():
+    view = access.open_client("shah", "deccan")
+    assert [(text.kind, text.happened_on, text.origin) for text in view.logged] == [
+        ("call", date(2026, 10, 14), "case"),
+        ("email", date(2026, 11, 27), "case"),
+    ]
+    assert (view.origin, access.open_client("shah", "narmada").logged) == ("case", ())
+
+
 def test_a_client_without_a_score_is_still_listed():
     assert [view.score for view in access.list_clients("shah")] == [None, None]
     done = scan.run(TODAY, save=False)

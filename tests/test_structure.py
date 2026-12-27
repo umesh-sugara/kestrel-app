@@ -2,11 +2,21 @@
 
 import ast
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
 from kestrel import config
-from kestrel.schema import ActionKind, Band, CallResult, ProviderState, Section, SignalKind, StepState
+from kestrel.schema import (
+    ActionKind,
+    Band,
+    CallResult,
+    Origin,
+    ProviderState,
+    Section,
+    SignalKind,
+    StepState,
+)
 
 ROOT = Path(__file__).parent.parent
 
@@ -29,6 +39,7 @@ def test_every_module_is_named_in_the_architecture_document():
         (config.PROVIDER_STATES, set(ProviderState)),
         (config.WHY_NOT, set(StepState) - {StepState.RAN, StepState.SKIPPED}),
         (config.CALL_FAILURES, set(CallResult) - {CallResult.OK}),
+        (config.ORIGIN_NAMES, set(get_args(Origin))),
     ],
 )
 def test_every_kind_in_the_schema_has_its_words_in_the_settings(words, kinds):
