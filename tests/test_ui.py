@@ -1816,7 +1816,13 @@ def test_everybody_can_see_what_ai_got_right_but_no_client(committed_scan, user_
     assert app.title[0].value == f"{len(checks)} of {len(checks)} checks pass"
     assert all(check.name in shown for check in checks)
     assert shown.count(" Pass ") == len(checks) and " Fail " not in shown
-    wanted = ("6 clients and 16 texts", "32 sentences", f"The {len(checks)} checks", "Not measured yet")
+    wanted = (
+        "taken on 1 December 2026, so this demo treats that day as today",
+        "6 clients and 16 texts",
+        "32 sentences",
+        f"The {len(checks)} checks",
+        "Not measured yet",
+    )
     for words in wanted:
         assert words in shown
     assert not any(name in shown for name in SHORT)

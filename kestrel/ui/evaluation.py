@@ -118,8 +118,8 @@ def show_page() -> None:
     st.title(f"{passed} checks pass")
     st.markdown(
         "We know what stands in the demo data. So code can check whether AI read it right. "
-        f"This is the saved scan of {parts.long_day(found.as_of)}: "
-        f"{found.clients} clients and {found.texts} texts."
+        f"The data of the case was taken on {parts.long_day(found.as_of)}, so this demo treats that day as "
+        f"today. The saved scan has {found.clients} clients and {found.texts} texts."
     )
     if not found.sentences:
         st.warning(
