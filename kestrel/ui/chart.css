@@ -1,0 +1,248 @@
+/* The flow charts of the page "How it works" and the card of a step. The drawings have their own colors. */
+
+:host,
+.card {
+  color: var(--st-text-color);
+  font-family: var(--st-font);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+button {
+  background: #fff;
+  border: 1px solid var(--st-border-color);
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.4rem 0.8rem;
+}
+
+button:hover:enabled {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:is(button, [data-step]):focus-visible {
+  outline: 3px solid var(--st-primary-color);
+  outline-offset: 2px;
+}
+
+.hint {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+/* A chart does not get smaller than this, so that it can be read. In a narrow window it moves sideways. */
+
+.chart {
+  background: #fff;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  box-sizing: border-box;
+  overflow-x: auto;
+  padding: 0.75rem;
+}
+
+.chart svg {
+  display: block;
+  height: auto;
+  min-width: 800px;
+  width: 100%;
+}
+
+[data-step] {
+  cursor: pointer;
+}
+
+[data-step]:hover > :is(rect, polygon, ellipse):not(.hit) {
+  fill: #e4eef6;
+  fill-opacity: 1;
+}
+
+.reading [data-step]:not(.chosen, :hover) {
+  opacity: 0.45;
+}
+
+.chosen > :is(rect, polygon, ellipse):not(.hit) {
+  fill: #fff3c4;
+  fill-opacity: 1;
+  stroke-width: 3.5;
+}
+
+/* The card comes in from the right side, like a shutter. */
+
+.card {
+  --kind: #4b5563;
+  background: #fff;
+  border: 0;
+  border-left: 6px solid var(--kind);
+  box-shadow: 0 0 28px rgb(22 40 58 / 28%);
+  box-sizing: border-box;
+  font-size: 0.9375rem;
+  height: 100dvh;
+  inset: 0 0 0 auto;
+  line-height: 1.45;
+  margin: 0;
+  max-height: none;
+  outline: 0;
+  padding: 0;
+  transition: translate 0.25s ease-out;
+  width: 21.5rem;
+}
+
+.card:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+
+@starting-style {
+  .card:popover-open {
+    translate: 100% 0;
+  }
+}
+
+.card:is([data-kind="ai"], [data-kind="both"]) {
+  --kind: #1d4ed8;
+}
+
+.card[data-kind="guard"] {
+  --kind: #b45309;
+}
+
+.card[data-kind="saved"] {
+  --kind: #15803d;
+}
+
+.card[data-kind="person"] {
+  --kind: #7c3aed;
+}
+
+.card :is(header, footer) {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+}
+
+.card footer {
+  align-items: stretch;
+  border-top: 1px solid var(--st-border-color);
+}
+
+.place {
+  font-size: 0.875rem;
+}
+
+.shut {
+  border-color: transparent;
+  font-size: 1.5rem;
+  line-height: 1;
+  padding: 0.25rem 0.6rem;
+}
+
+.words {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 1.25rem 1rem;
+}
+
+.card :is(h3, h4, p, ul) {
+  margin: 0;
+}
+
+.card h3 {
+  font-family: var(--st-heading-font);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0.15rem 0 0.5rem;
+}
+
+.card h4 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin: 1.1rem 0 0.35rem;
+}
+
+.card ul {
+  display: grid;
+  gap: 0.4rem;
+  padding-left: 1.1rem;
+}
+
+.card li::marker {
+  color: var(--kind);
+}
+
+.kind {
+  color: var(--kind);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.card .demo {
+  background: var(--st-background-color);
+  margin-top: 1.1rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.card .module {
+  font-size: 0.875rem;
+  margin-top: 1.1rem;
+}
+
+.go-on {
+  background: var(--st-primary-color);
+  border-color: var(--st-primary-color);
+  color: #fff;
+  flex: 1;
+  text-align: left;
+}
+
+.go-on:hover:enabled {
+  color: #fff;
+  filter: brightness(1.15);
+}
+
+.go-on span {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* On a phone the card comes from below, and the chart stays above it. */
+
+@media (max-width: 700px) {
+  .card {
+    border-left: 0;
+    border-top: 6px solid var(--kind);
+    height: 42dvh;
+    inset: auto 0 0;
+    width: 100%;
+  }
+
+  @starting-style {
+    .card:popover-open {
+      translate: 0 100%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

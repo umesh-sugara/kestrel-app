@@ -1,0 +1,26 @@
+<p class="hint">
+  Click a step to read about it.
+  <button type="button" class="begin">Go through all steps</button>
+</p>
+<div class="chart"></div>
+<aside class="card" popover="manual" role="dialog" aria-labelledby="card-title" tabindex="-1">
+  <header>
+    <span class="place"></span>
+    <button type="button" class="shut" aria-label="Close">×</button>
+  </header>
+  <div class="words" aria-live="polite">
+    <p class="kind"></p>
+    <h3 id="card-title"></h3>
+    <p class="what"></p>
+    <h4>What happens here</h4>
+    <ul class="happens"></ul>
+    <h4>What it depends on</h4>
+    <ul class="needs"></ul>
+    <p class="demo"></p>
+    <p class="module"></p>
+  </div>
+  <footer>
+    <button type="button" class="go-back">Previous</button>
+    <button type="button" class="go-on">Next<span></span></button>
+  </footer>
+</aside>

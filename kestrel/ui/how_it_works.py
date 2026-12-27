@@ -1,11 +1,15 @@
 """Page: the way from the records to the decision of a person, as two flow charts and in words."""
 
+from dataclasses import asdict
 from pathlib import Path
 
 import streamlit as st
 
 from kestrel import config
-from kestrel.ui import parts
+from kestrel.ui import cards, parts
+from kestrel.ui.cards import KINDS, Card
+
+HERE = Path(__file__).parent
 
 SCAN_STEPS = (
     "The scan reads the records of each client. Phone numbers and email addresses are taken out "
@@ -38,9 +42,18 @@ AI_STEPS = (
 )
 
 
-def show_chart(name: str, description: str, steps: tuple[str, ...]) -> None:
-    with st.container(key=f"chart_{name}"):
-        st.image(str(Path(__file__).with_name(f"{name}.svg")), width="stretch", alt=description)
+def show_chart(name: str, description: str, cards: list[Card], steps: tuple[str, ...]) -> None:
+    """The drawing with a card for each step, and the way in words below it."""
+    html, css, js = (
+        HERE.joinpath(f"chart.{kind}").read_text(encoding="utf-8") for kind in ("html", "css", "js")
+    )
+    chart = st.components.v2.component("flow_chart", html=html, css=css, js=js)
+    data = {
+        "drawing": HERE.joinpath(f"{name}.svg").read_text(encoding="utf-8"),
+        "description": description,
+        "cards": [asdict(card) | {"kind_name": KINDS[card.kind]} for card in cards],
+    }
+    chart(key=f"chart_{name}", data=data)
     lines = parts.join(parts.html("<li><span>{}</span></li>", step) for step in steps)
     parts.show(parts.html('<div class="k-panel"><ol class="k-lines k-steps">{}</ol></div>', lines))
 
@@ -50,14 +63,14 @@ def show_page() -> None:
     st.markdown("Code finds the numbers. AI reads text, explains and drafts. A person decides.")
     st.subheader("From the records to the decision")
     show_chart(
-        "flow", "Flow chart of the nightly scan and of the pages by day. The steps follow below.", SCAN_STEPS
+        "flow", "Flow chart of the nightly scan and of the pages by day", cards.scan_and_pages(), SCAN_STEPS
     )
     st.caption(
         "Mocked: the records are made up, and an admin starts the scan with a button. "
         "In the real product it runs every night."
     )
     st.subheader("Inside one AI step: what happens when a service fails")
-    show_chart("ai_step", "Flow chart of one AI step with three services. The steps follow below.", AI_STEPS)
+    show_chart("ai_step", "Flow chart of one AI step with three services", cards.one_ai_step(), AI_STEPS)
     switched_on = ", ".join(provider.name for provider in config.PROVIDERS if provider.enabled)
     st.caption(
         f"Switched on now: {switched_on or 'none'}. A service is switched on only after it passed the checks "

@@ -1,5 +1,6 @@
 """The app as a user meets it: sign in, see the own clients with the most urgent on top, open one."""
 
+import json
 import re
 import xml.etree.ElementTree as ElementTree
 from datetime import date, timedelta
@@ -10,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 
 from kestrel import access, config, qbr, scan, store
 from kestrel.schema import Account, ScanError, Step
-from kestrel.ui import parts
+from kestrel.ui import cards, parts
 
 TODAY = date(2026, 12, 1)
 NAMES = {account.name for account in store.read_files()[Account]}
@@ -720,7 +721,7 @@ def test_the_menu_of_an_admin_has_every_page_and_the_admin_page(app):
     assert not app.exception
     assert buttons(app) == ["Sign out", RUN]
     shown = everything_shown(app)
-    assert "1 December 2026" in shown and "Clients with a score 6" in shown
+    assert "1 December 2026" in shown and "Clients in the scan 6" in shown
 
 
 @pytest.mark.parametrize("user_id", ["shah", "kapoor", "menon"])
@@ -894,10 +895,27 @@ CHARTS = {path.name: path.read_text(encoding="utf-8") for path in Path(parts.__f
 USERS = pytest.mark.parametrize("user_id", ["shah", "menon", "admin"])
 
 
+SVG = "{http://www.w3.org/2000/svg}"
+
+
 def words_in(chart):
-    return [
-        text.text for text in ElementTree.fromstring(CHARTS[chart]).iter("{http://www.w3.org/2000/svg}text")
-    ]
+    return [text.text for text in ElementTree.fromstring(CHARTS[chart]).iter(f"{SVG}text")]
+
+
+def charts_on(app):
+    """What each chart on the page gives to the browser: the drawing and the cards of its steps."""
+    charts = [json.loads(chart.proto.json) for chart in app.get("bidi_component")]
+    assert len(charts) == len(CHARTS) == 2
+    return charts
+
+
+def steps_in(drawing):
+    """The kinds of shape that each step has in a chart, by the name of the step."""
+    steps = {}
+    for group in ElementTree.fromstring(drawing).iter(f"{SVG}g"):
+        shapes = [shape.get("class", "") for shape in group if shape.tag != f"{SVG}text"]
+        steps.setdefault(group.get("data-step"), []).extend(shapes)
+    return steps
 
 
 def open_page(app, page, user_id="shah"):
@@ -911,10 +929,100 @@ def open_page(app, page, user_id="shah"):
 @USERS
 def test_everybody_can_see_how_it_works(app, user_id):
     shown = open_page(app, parts.HOW_PAGE, user_id)
-    assert len(app.get("image")) == len(CHARTS) == 2
+    charts = charts_on(app)
+    assert [chart["drawing"] for chart in charts] == [CHARTS["flow.svg"], CHARTS["ai_step.svg"]]
     for words in ("A person decides", "Nothing is sent", "Mocked", "a score from the numbers"):
         assert words in shown
-    assert not any(name in shown for name in SHORT)
+    assert not any(name in shown + json.dumps(charts) for name in SHORT)
+
+
+def test_every_step_of_a_chart_opens_a_card(app):
+    open_page(app, parts.HOW_PAGE)
+    for chart in charts_on(app):
+        described = [card["step"] for card in chart["cards"]]
+        assert sorted(described) == sorted(steps_in(chart["drawing"]))
+
+
+@pytest.mark.parametrize("name", CHARTS)
+def test_nothing_in_a_chart_looks_like_a_step_and_cannot_be_clicked(name):
+    drawing = ElementTree.fromstring(CHARTS[name])
+    loose = [shape for shape in drawing if shape.tag in {f"{SVG}{kind}" for kind in ("polygon", "ellipse")}]
+    loose += [shape for shape in drawing.iter(f"{SVG}rect") if shape in list(drawing)]
+    assert {(shape.get("width"), shape.get("height")) for shape in loose} <= {
+        ("24", "14"),  # the small boxes that explain the colors
+        ("1040", "398"),
+        ("1040", "222"),  # the frames around the night and the day
+    }
+
+
+def test_a_card_names_the_same_module_as_its_step(app):
+    open_page(app, parts.HOW_PAGE)
+    for chart in charts_on(app):
+        modules = {card["step"]: card["module"] for card in chart["cards"]}
+        for group in ElementTree.fromstring(chart["drawing"]).iter(f"{SVG}g"):
+            drawn = [text.text for text in group if text.get("class") == "code"]
+            assert drawn in ([], [modules[group.get("data-step")]]), group.get("data-step")
+
+
+def test_a_card_is_short_and_says_what_a_step_is_what_happens_and_what_it_needs(app):
+    open_page(app, parts.HOW_PAGE)
+    for card in [card for chart in charts_on(app) for card in chart["cards"]]:
+        assert card["title"] and card["what"] and card["needs"], card["step"]
+        assert 1 <= len(card["happens"]) <= 4, card["step"]
+        lines = [card["what"], *card["happens"], *card["needs"], card["demo"]]
+        assert max(map(len, lines)) <= 190, card["step"]
+        assert len(" ".join(lines)) <= 750, card["step"]
+
+
+def test_a_card_has_the_color_of_its_step(app):
+    open_page(app, parts.HOW_PAGE)
+    for chart in charts_on(app):
+        steps = steps_in(chart["drawing"])
+        for card in chart["cards"]:
+            words = {word for shape in steps[card["step"]] for word in shape.split()}
+            assert {card["kind"]} & {"ai", "guard", "saved"} == words & {"ai", "guard", "saved"}, card["step"]
+
+
+def test_a_card_says_what_is_mocked(app):
+    open_page(app, parts.HOW_PAGE)
+    demos = {
+        card["step"]: card["demo"] for chart in charts_on(app) for card in chart["cards"] if card["demo"]
+    }
+    assert demos.keys() >= {"start", "read", "save", "sign_in", "alert", "review", "draft", "services"}
+    assert [step for step, demo in demos.items() if not demo.startswith("Mocked: ")] == []
+
+
+def test_the_numbers_on_the_cards_come_from_the_config(app, monkeypatch):
+    numbers = {
+        "SCAN_CLIENTS_AT_ONCE": ("start", "701 clients"),
+        "SHORTEST_QUOTE": ("quote", "702 characters"),
+        "ORDERS_POINTS": ("score", "703 points"),
+        "SUPPORT_POINTS": ("score", "support cases 704"),
+        "DEALS_POINTS": ("score", "open deals 705"),
+        "QUIET_DAYS": ("score", "706 days"),
+        "AI_TOOL_CALLS": ("investigator", "707 times"),
+        "AI_CALLS_PER_CLIENT": ("calls_left", "708 calls"),
+        "AI_TIMEOUT_SECONDS": ("ask", "709 seconds"),
+        "AI_FAILED_STEPS": ("services", "710 failed steps"),
+    }
+    for number, name in enumerate(numbers, start=701):
+        monkeypatch.setattr(config, name, number)
+    monkeypatch.setattr(config, "QUIET_DAYS_AFTER", dict.fromkeys(config.QUIET_DAYS_AFTER, 711))
+    monkeypatch.setattr(config, "BAND_FLOORS", dict.fromkeys(config.BAND_FLOORS, 712))
+    texts = {
+        card.step: " ".join((*card.happens, *card.needs))
+        for card in (*cards.scan_and_pages(), *cards.one_ai_step())
+    }
+    assert [name for name, (step, words) in numbers.items() if words not in texts[step]] == []
+    assert texts["quiet"].count("711 days") == 3
+    assert "Very good from 712, Good from 712, Needs attention from 712" in texts["score"]
+
+
+def test_the_cards_name_only_modules_that_exist(app):
+    open_page(app, parts.HOW_PAGE)
+    modules = {card["module"] for chart in charts_on(app) for card in chart["cards"]} - {""}
+    assert modules >= {"scan.py", "store.py", "privacy.py", "agents.py", "health.py", "access.py", "ai.py"}
+    assert [name for name in modules if not Path(scan.__file__).with_name(name).exists()] == []
 
 
 def test_the_page_says_which_ai_services_are_switched_on(app, monkeypatch):

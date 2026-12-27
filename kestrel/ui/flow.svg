@@ -17,6 +17,7 @@
   .saved { stroke: #16a34a; stroke-width: 2; }
   .question, .end { fill: #fff; stroke: #2563eb; stroke-width: 1.6; }
   path[class] { fill: none; }
+  .hit { fill: none; pointer-events: all; }
   .next { stroke: #2563eb; stroke-width: 1.6; marker-end: url(#blue); }
   .answer { stroke: #db2777; stroke-width: 1.6; marker-end: url(#pink); }
   .result { stroke: #16a34a; stroke-width: 1.8; marker-end: url(#green); }
@@ -30,130 +31,192 @@
   <marker id="cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0891b2"/></marker>
 </defs>
 <rect class="night-box" x="10" y="10" width="1040" height="398" rx="14"/>
-<text class="group night" x="22" y="28" text-anchor="start">EVERY NIGHT: THE SCAN</text>
-<ellipse class="end" cx="67" cy="75" rx="42" ry="22"/>
-<text class="label" x="67" y="79" text-anchor="middle">Start</text>
+<g data-step="start">
+  <rect class="hit" x="14" y="14" width="200" height="21"/>
+  <text class="group night" x="22" y="28" text-anchor="start">EVERY NIGHT: THE SCAN</text>
+</g>
+<g data-step="start">
+  <ellipse class="end" cx="67" cy="75" rx="42" ry="22"/>
+  <text class="label" x="67" y="79" text-anchor="middle">Start</text>
+</g>
 <path class="next" d="M109,75 H138"/>
-<rect class="node" x="140" y="55" width="150" height="40" rx="10"/>
-<text class="label" x="215" y="72" text-anchor="middle">Read the records</text>
-<text class="code" x="215" y="87" text-anchor="middle">store.py</text>
+<g data-step="read">
+  <rect class="node" x="140" y="55" width="150" height="40" rx="10"/>
+  <text class="label" x="215" y="72" text-anchor="middle">Read the records</text>
+  <text class="code" x="215" y="87" text-anchor="middle">store.py</text>
+</g>
 <path class="next" d="M290,75 H323"/>
-<rect class="node guard" x="325" y="55" width="190" height="40" rx="10"/>
-<text class="label" x="420" y="72" text-anchor="middle">Remove phone and email</text>
-<text class="code" x="420" y="87" text-anchor="middle">privacy.py</text>
+<g data-step="clean">
+  <rect class="node guard" x="325" y="55" width="190" height="40" rx="10"/>
+  <text class="label" x="420" y="72" text-anchor="middle">Remove phone and email</text>
+  <text class="code" x="420" y="87" text-anchor="middle">privacy.py</text>
+</g>
 <path class="next" d="M515,75 H548"/>
-<rect class="node ai" x="550" y="55" width="160" height="40" rx="10"/>
-<text class="label" x="630" y="72" text-anchor="middle">AI: Signal</text>
-<text class="code" x="630" y="87" text-anchor="middle">agents.py</text>
+<g data-step="signal">
+  <rect class="node ai" x="550" y="55" width="160" height="40" rx="10"/>
+  <text class="label" x="630" y="72" text-anchor="middle">AI: Signal</text>
+  <text class="code" x="630" y="87" text-anchor="middle">agents.py</text>
+</g>
 <path class="next" d="M710,75 H740"/>
-<polygon class="question" points="800,45 858,75 800,105 742,75"/>
-<text class="small" x="800" y="79" text-anchor="middle">Quote is real?</text>
+<g data-step="quote">
+  <polygon class="question" points="800,45 858,75 800,105 742,75"/>
+  <text class="small" x="800" y="79" text-anchor="middle">Quote is real?</text>
+</g>
 <path class="answer" d="M858,75 H893"/>
 <text class="edge-label" x="875" y="69" text-anchor="middle">no</text>
-<rect class="node" x="895" y="55" width="140" height="40" rx="10"/>
-<text class="label" x="965" y="72" text-anchor="middle">Drop it</text>
-<text class="small" x="965" y="87" text-anchor="middle">the rest goes on</text>
+<g data-step="drop_sign">
+  <rect class="node" x="895" y="55" width="140" height="40" rx="10"/>
+  <text class="label" x="965" y="72" text-anchor="middle">Drop it</text>
+  <text class="small" x="965" y="87" text-anchor="middle">the rest goes on</text>
+</g>
 <path class="answer" d="M800,105 V163"/>
 <text class="edge-label" x="808" y="142" text-anchor="start">yes</text>
 <path class="answer" d="M630,95 V135 H745 V163"/>
 <text class="edge-label" x="622" y="130" text-anchor="end">no answer from AI: the numbers alone give the score</text>
-<rect class="node" x="715" y="165" width="170" height="40" rx="10"/>
-<text class="label" x="800" y="182" text-anchor="middle">Score and health</text>
-<text class="code" x="800" y="197" text-anchor="middle">health.py</text>
+<g data-step="score">
+  <rect class="node" x="715" y="165" width="170" height="40" rx="10"/>
+  <text class="label" x="800" y="182" text-anchor="middle">Score and health</text>
+  <text class="code" x="800" y="197" text-anchor="middle">health.py</text>
+</g>
 <path class="next" d="M715,185 H677"/>
-<rect class="node ai" x="505" y="165" width="170" height="40" rx="10"/>
-<text class="label" x="590" y="182" text-anchor="middle">AI: Investigator</text>
-<text class="small" x="590" y="197" text-anchor="middle">why it is so</text>
+<g data-step="investigator">
+  <rect class="node ai" x="505" y="165" width="170" height="40" rx="10"/>
+  <text class="label" x="590" y="182" text-anchor="middle">AI: Investigator</text>
+  <text class="small" x="590" y="197" text-anchor="middle">why it is so</text>
+</g>
 <path class="next" d="M505,185 H467"/>
-<rect class="node ai" x="300" y="165" width="165" height="40" rx="10"/>
-<text class="label" x="382.5" y="182" text-anchor="middle">AI: Writer</text>
-<text class="small" x="382.5" y="197" text-anchor="middle">summary and email draft</text>
+<g data-step="writer">
+  <rect class="node ai" x="300" y="165" width="165" height="40" rx="10"/>
+  <text class="label" x="382.5" y="182" text-anchor="middle">AI: Writer</text>
+  <text class="small" x="382.5" y="197" text-anchor="middle">summary and email draft</text>
+</g>
 <path class="next" d="M300,185 H265"/>
-<polygon class="question" points="205,155 263,185 205,215 147,185"/>
-<text class="small" x="205" y="189" text-anchor="middle">In the records?</text>
+<g data-step="records">
+  <polygon class="question" points="205,155 263,185 205,215 147,185"/>
+  <text class="small" x="205" y="189" text-anchor="middle">In the records?</text>
+</g>
 <path class="answer" d="M147,185 H124"/>
 <text class="edge-label" x="135" y="179" text-anchor="middle">no</text>
-<rect class="node" x="18" y="165" width="104" height="40" rx="10"/>
-<text class="label" x="70" y="182" text-anchor="middle">Drop it</text>
-<text class="small" x="70" y="197" text-anchor="middle">the rest goes on</text>
+<g data-step="drop_sentence">
+  <rect class="node" x="18" y="165" width="104" height="40" rx="10"/>
+  <text class="label" x="70" y="182" text-anchor="middle">Drop it</text>
+  <text class="small" x="70" y="197" text-anchor="middle">the rest goes on</text>
+</g>
 <path class="answer" d="M205,215 V273"/>
 <text class="edge-label" x="213" y="249" text-anchor="start">yes</text>
-<rect class="node ai" x="120" y="275" width="170" height="40" rx="10"/>
-<text class="label" x="205" y="292" text-anchor="middle">AI: Checker</text>
-<text class="small" x="205" y="307" text-anchor="middle">a second model reads it</text>
+<g data-step="checker">
+  <rect class="node ai" x="120" y="275" width="170" height="40" rx="10"/>
+  <text class="label" x="205" y="292" text-anchor="middle">AI: Checker</text>
+  <text class="small" x="205" y="307" text-anchor="middle">a second model reads it</text>
+</g>
 <path class="next" d="M290,295 H340"/>
-<polygon class="question" points="400,265 458,295 400,325 342,295"/>
-<text class="small" x="400" y="299" text-anchor="middle">It agrees?</text>
+<g data-step="agrees">
+  <polygon class="question" points="400,265 458,295 400,325 342,295"/>
+  <text class="small" x="400" y="299" text-anchor="middle">It agrees?</text>
+</g>
 <path class="answer" d="M400,325 V348 H70 V207"/>
 <text class="edge-label" x="392" y="343" text-anchor="end">no</text>
 <path class="answer" d="M458,295 H488"/>
 <text class="edge-label" x="472" y="289" text-anchor="middle">yes</text>
-<rect class="node guard" x="490" y="275" width="160" height="40" rx="10"/>
-<text class="label" x="570" y="292" text-anchor="middle">Drop private details</text>
-<text class="code" x="570" y="307" text-anchor="middle">privacy.py</text>
+<g data-step="private">
+  <rect class="node guard" x="490" y="275" width="160" height="40" rx="10"/>
+  <text class="label" x="570" y="292" text-anchor="middle">Drop private details</text>
+  <text class="code" x="570" y="307" text-anchor="middle">privacy.py</text>
+</g>
 <path class="next" d="M650,295 H682"/>
 <path class="next" d="M750,205 V263"/>
 <text class="edge-label" x="758" y="239" text-anchor="start">without AI: only the score</text>
-<polygon class="question" points="750,265 816,295 750,325 684,295"/>
-<text class="small" x="750" y="299" text-anchor="middle">AI did less?</text>
+<g data-step="did_less">
+  <polygon class="question" points="750,265 816,295 750,325 684,295"/>
+  <text class="small" x="750" y="299" text-anchor="middle">AI did less?</text>
+</g>
 <path class="result" d="M816,295 H883"/>
 <text class="edge-label" x="848" y="289" text-anchor="middle">no</text>
-<rect class="node saved" x="885" y="275" width="150" height="40" rx="10"/>
-<text class="label" x="960" y="292" text-anchor="middle">Save the scan</text>
-<text class="code" x="960" y="307" text-anchor="middle">store.py</text>
+<g data-step="save">
+  <rect class="node saved" x="885" y="275" width="150" height="40" rx="10"/>
+  <text class="label" x="960" y="292" text-anchor="middle">Save the scan</text>
+  <text class="code" x="960" y="307" text-anchor="middle">store.py</text>
+</g>
 <path class="answer" d="M750,325 V353"/>
 <text class="edge-label" x="758" y="344" text-anchor="start">yes</text>
-<rect class="node" x="665" y="355" width="170" height="40" rx="10"/>
-<text class="label" x="750" y="372" text-anchor="middle">Today&#x27;s better scan stays</text>
-<text class="small" x="750" y="387" text-anchor="middle">nothing is replaced</text>
+<g data-step="keep">
+  <rect class="node" x="665" y="355" width="170" height="40" rx="10"/>
+  <text class="label" x="750" y="372" text-anchor="middle">Today&#x27;s better scan stays</text>
+  <text class="small" x="750" y="387" text-anchor="middle">nothing is replaced</text>
+</g>
 <path class="next" d="M960,315 V432 H375 V493"/>
 <text class="edge-label" x="667" y="427" text-anchor="middle">the pages read the saved scan</text>
 <rect class="day-box" x="10" y="446" width="1040" height="222" rx="14"/>
-<text class="group day" x="22" y="464" text-anchor="start">BY DAY: PAGES READ THE SCAN, NO AI</text>
-<ellipse class="end" cx="67" cy="515" rx="42" ry="22"/>
-<text class="label" x="67" y="519" text-anchor="middle">Sign in</text>
+<g data-step="sign_in">
+  <rect class="hit" x="14" y="450" width="300" height="21"/>
+  <text class="group day" x="22" y="464" text-anchor="start">BY DAY: PAGES READ THE SCAN, NO AI</text>
+</g>
+<g data-step="sign_in">
+  <ellipse class="end" cx="67" cy="515" rx="42" ry="22"/>
+  <text class="label" x="67" y="519" text-anchor="middle">Sign in</text>
+</g>
 <path class="next" d="M109,515 H130"/>
-<polygon class="question" points="190,485 248,515 190,545 132,515"/>
-<text class="small" x="190" y="519" text-anchor="middle">May see it?</text>
+<g data-step="may_see">
+  <polygon class="question" points="190,485 248,515 190,545 132,515"/>
+  <text class="small" x="190" y="519" text-anchor="middle">May see it?</text>
+</g>
 <path class="answer" d="M190,545 V583"/>
 <text class="edge-label" x="198" y="568" text-anchor="start">no</text>
-<rect class="node guard" x="110" y="585" width="160" height="40" rx="10"/>
-<text class="label" x="190" y="602" text-anchor="middle">Refused, also by link</text>
-<text class="code" x="190" y="617" text-anchor="middle">access.py</text>
+<g data-step="refused">
+  <rect class="node guard" x="110" y="585" width="160" height="40" rx="10"/>
+  <text class="label" x="190" y="602" text-anchor="middle">Refused, also by link</text>
+  <text class="code" x="190" y="617" text-anchor="middle">access.py</text>
+</g>
 <path class="answer" d="M248,515 H288"/>
 <text class="edge-label" x="267" y="509" text-anchor="middle">yes</text>
-<rect class="node" x="290" y="495" width="170" height="40" rx="10"/>
-<text class="label" x="375" y="512" text-anchor="middle">List of clients</text>
-<text class="small" x="375" y="527" text-anchor="middle">the most urgent first</text>
+<g data-step="clients">
+  <rect class="node" x="290" y="495" width="170" height="40" rx="10"/>
+  <text class="label" x="375" y="512" text-anchor="middle">List of clients</text>
+  <text class="small" x="375" y="527" text-anchor="middle">the most urgent first</text>
+</g>
 <path class="next" d="M375,535 V583"/>
-<rect class="node" x="290" y="585" width="170" height="40" rx="10"/>
-<text class="label" x="375" y="602" text-anchor="middle">Alert email</text>
-<text class="small" x="375" y="617" text-anchor="middle">a preview, nothing is sent</text>
+<g data-step="alert">
+  <rect class="node" x="290" y="585" width="170" height="40" rx="10"/>
+  <text class="label" x="375" y="602" text-anchor="middle">Alert email</text>
+  <text class="small" x="375" y="617" text-anchor="middle">a preview, nothing is sent</text>
+</g>
 <path class="next" d="M460,515 H498"/>
-<rect class="node" x="500" y="495" width="170" height="40" rx="10"/>
-<text class="label" x="585" y="512" text-anchor="middle">One client</text>
-<text class="small" x="585" y="527" text-anchor="middle">why, with the sources</text>
+<g data-step="client">
+  <rect class="node" x="500" y="495" width="170" height="40" rx="10"/>
+  <text class="label" x="585" y="512" text-anchor="middle">One client</text>
+  <text class="small" x="585" y="527" text-anchor="middle">why, with the sources</text>
+</g>
 <path class="next" d="M585,535 V583"/>
-<rect class="node" x="500" y="585" width="170" height="40" rx="10"/>
-<text class="label" x="585" y="602" text-anchor="middle">Quarterly review in Excel</text>
-<text class="code" x="585" y="617" text-anchor="middle">qbr.py</text>
+<g data-step="review">
+  <rect class="node" x="500" y="585" width="170" height="40" rx="10"/>
+  <text class="label" x="585" y="602" text-anchor="middle">Quarterly review in Excel</text>
+  <text class="code" x="585" y="617" text-anchor="middle">qbr.py</text>
+</g>
 <path class="next" d="M670,515 H704"/>
-<polygon class="question" points="760,485 814,515 760,545 706,515"/>
-<text class="small" x="760" y="519" text-anchor="middle">What now?</text>
+<g data-step="decide">
+  <polygon class="question" points="760,485 814,515 760,545 706,515"/>
+  <text class="small" x="760" y="519" text-anchor="middle">What now?</text>
+</g>
 <path class="answer" d="M760,545 V583"/>
 <text class="edge-label" x="768" y="568" text-anchor="start">write</text>
-<rect class="node" x="690" y="585" width="145" height="40" rx="10"/>
-<text class="label" x="762.5" y="602" text-anchor="middle">Email draft</text>
-<text class="small" x="762.5" y="617" text-anchor="middle">nothing is sent</text>
+<g data-step="draft">
+  <rect class="node" x="690" y="585" width="145" height="40" rx="10"/>
+  <text class="label" x="762.5" y="602" text-anchor="middle">Email draft</text>
+  <text class="small" x="762.5" y="617" text-anchor="middle">nothing is sent</text>
+</g>
 <path class="answer" d="M814,515 H858"/>
 <text class="edge-label" x="836" y="509" text-anchor="middle">answer</text>
-<rect class="node" x="860" y="495" width="175" height="40" rx="10"/>
-<text class="label" x="947.5" y="512" text-anchor="middle">Answer the alert</text>
-<text class="small" x="947.5" y="527" text-anchor="middle">done, later or wrong</text>
+<g data-step="answer">
+  <rect class="node" x="860" y="495" width="175" height="40" rx="10"/>
+  <text class="label" x="947.5" y="512" text-anchor="middle">Answer the alert</text>
+  <text class="small" x="947.5" y="527" text-anchor="middle">done, later or wrong</text>
+</g>
 <path class="result" d="M947.5,535 V583"/>
-<rect class="node saved" x="865" y="585" width="165" height="40" rx="10"/>
-<text class="label" x="947.5" y="602" text-anchor="middle">Quiet for some days</text>
-<text class="code" x="947.5" y="617" text-anchor="middle">alerts.py</text>
+<g data-step="quiet">
+  <rect class="node saved" x="865" y="585" width="165" height="40" rx="10"/>
+  <text class="label" x="947.5" y="602" text-anchor="middle">Quiet for some days</text>
+  <text class="code" x="947.5" y="617" text-anchor="middle">alerts.py</text>
+</g>
 <path class="back" d="M947.5,625 V648 H280 V528 H288"/>
 <text class="edge-label" x="640" y="643" text-anchor="middle">back at once if the health gets worse</text>
 <path class="next" d="M14,692 H44"/>

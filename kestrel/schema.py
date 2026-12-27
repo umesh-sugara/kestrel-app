@@ -345,7 +345,7 @@ class ScanReport(Record):
     saved: bool
     as_of: date
     finished_at: datetime
-    clients: int  # with a score
+    clients: int  # in the scan, also those with too little data for a score
     errors: tuple[ScanError, ...]
     unread: int  # clients with notes that AI did not read
     briefs: int

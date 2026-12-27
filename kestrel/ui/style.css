@@ -438,19 +438,6 @@
   padding: 0.5rem 0;
 }
 
-/* A flow chart does not get smaller than this, so that it can be read. On a phone it moves sideways. */
-
-[class*="st-key-chart_"] {
-  background: #fff;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  overflow-x: auto;
-  padding: 0.75rem;
-}
-
-[class*="st-key-chart_"] img {
-  min-width: 820px;
-}
-
 .k-checks li {
   align-items: baseline;
   display: grid;

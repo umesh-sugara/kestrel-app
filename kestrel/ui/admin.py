@@ -48,7 +48,7 @@ def show_report(report: ScanReport) -> None:
     rows = (
         ("Finished", f"{parts.long_day(finished)} at {finished:%H:%M}, India time"),
         ("Records as of", report.as_of),
-        ("Clients with a score", report.clients),
+        ("Clients in the scan", report.clients),
         ("Clients whose notes AI did not read", report.unread),
         ("Summaries written by AI", report.briefs),
         ("Findings of AI that our checks refused", report.dropped),

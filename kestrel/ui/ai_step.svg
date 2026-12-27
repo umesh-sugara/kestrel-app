@@ -12,10 +12,10 @@
   .night-box { stroke: #1d4ed8; }
   .day-box { stroke: #7c3aed; }
   .node { fill: #fff; stroke: #4b5563; stroke-width: 1.4; }
+  .question, .end { fill: #fff; stroke: #2563eb; stroke-width: 1.6; }
   .ai { stroke: #1d4ed8; stroke-width: 2; }
   .guard { stroke: #f59e0b; stroke-width: 2; }
   .saved { stroke: #16a34a; stroke-width: 2; }
-  .question, .end { fill: #fff; stroke: #2563eb; stroke-width: 1.6; }
   path[class] { fill: none; }
   .next { stroke: #2563eb; stroke-width: 1.6; marker-end: url(#blue); }
   .answer { stroke: #db2777; stroke-width: 1.6; marker-end: url(#pink); }
@@ -29,91 +29,131 @@
   <marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f59e0b"/></marker>
   <marker id="cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0891b2"/></marker>
 </defs>
-<ellipse class="end" cx="67" cy="85" rx="42" ry="22"/>
-<text class="label" x="67" y="89" text-anchor="middle">AI step</text>
+<g data-step="ai_step">
+  <ellipse class="end" cx="67" cy="85" rx="42" ry="22"/>
+  <text class="label" x="67" y="89" text-anchor="middle">AI step</text>
+</g>
 <path class="next" d="M109,85 H137"/>
-<polygon class="question" points="205,55 271,85 205,115 139,85"/>
-<text class="small" x="205" y="89" text-anchor="middle">Contact details?</text>
+<g data-step="contact">
+  <polygon class="question guard" points="205,55 271,85 205,115 139,85"/>
+  <text class="small" x="205" y="89" text-anchor="middle">Contact details?</text>
+</g>
 <path class="answer" d="M205,55 V30 H947 V63"/>
 <text class="edge-label" x="215" y="24" text-anchor="start">yes: the text is not sent</text>
 <path class="answer" d="M271,85 H330"/>
 <text class="edge-label" x="300" y="79" text-anchor="middle">no</text>
-<polygon class="question" points="390,55 448,85 390,115 332,85"/>
-<text class="small" x="390" y="89" text-anchor="middle">Calls left?</text>
+<g data-step="calls_left">
+  <polygon class="question" points="390,55 448,85 390,115 332,85"/>
+  <text class="small" x="390" y="89" text-anchor="middle">Calls left?</text>
+</g>
 <path class="answer" d="M448,85 H858"/>
 <text class="edge-label" x="655" y="79" text-anchor="middle">no: the limit for this client is reached</text>
-<rect class="node guard" x="860" y="65" width="175" height="40" rx="10"/>
-<text class="label" x="947.5" y="82" text-anchor="middle">The step ends</text>
-<text class="small" x="947.5" y="97" text-anchor="middle">the reason is saved</text>
+<g data-step="ends">
+  <rect class="node guard" x="860" y="65" width="175" height="40" rx="10"/>
+  <text class="label" x="947.5" y="82" text-anchor="middle">The step ends</text>
+  <text class="small" x="947.5" y="97" text-anchor="middle">the reason is saved</text>
+</g>
 <path class="result" d="M947,105 V133"/>
-<rect class="node saved" x="860" y="135" width="175" height="40" rx="10"/>
-<text class="label" x="947.5" y="152" text-anchor="middle">The score is saved anyway</text>
-<text class="small" x="947.5" y="167" text-anchor="middle">from numbers and earlier signs</text>
+<g data-step="score_stays">
+  <rect class="node saved" x="860" y="135" width="175" height="40" rx="10"/>
+  <text class="label" x="947.5" y="152" text-anchor="middle">The score is saved anyway</text>
+  <text class="small" x="947.5" y="167" text-anchor="middle">from numbers and earlier signs</text>
+</g>
 <path class="answer" d="M390,115 V165 H140 V238"/>
 <text class="edge-label" x="398" y="142" text-anchor="start">yes</text>
-<rect class="night-box" x="10" y="200" width="336" height="212" rx="14"/>
-<text class="group night" x="22" y="218" text-anchor="start">Ollama Cloud</text>
-<rect class="node ai" x="30" y="240" width="150" height="40" rx="10"/>
-<text class="label" x="105" y="257" text-anchor="middle">Ask the model</text>
-<text class="small" x="105" y="272" text-anchor="middle">with a time limit</text>
+<g data-step="services">
+  <rect class="night-box" x="10" y="200" width="336" height="212" rx="14"/>
+  <text class="group night" x="22" y="218" text-anchor="start">Ollama Cloud</text>
+</g>
+<g data-step="ask">
+  <rect class="node ai" x="30" y="240" width="150" height="40" rx="10"/>
+  <text class="label" x="105" y="257" text-anchor="middle">Ask the model</text>
+  <text class="small" x="105" y="272" text-anchor="middle">with a time limit</text>
+</g>
 <path class="next" d="M180,260 H195"/>
-<polygon class="question" points="245,230 293,260 245,290 197,260"/>
-<text class="small" x="245" y="264" text-anchor="middle">Answer?</text>
+<g data-step="answered">
+  <polygon class="question" points="245,230 293,260 245,290 197,260"/>
+  <text class="small" x="245" y="264" text-anchor="middle">Answer?</text>
+</g>
 <path class="answer" d="M245,290 V328"/>
 <text class="edge-label" x="253" y="313" text-anchor="start">yes</text>
-<polygon class="question" points="245,330 297,360 245,390 193,360"/>
-<text class="small" x="245" y="364" text-anchor="middle">Right form?</text>
+<g data-step="form">
+  <polygon class="question" points="245,330 297,360 245,390 193,360"/>
+  <text class="small" x="245" y="364" text-anchor="middle">Right form?</text>
+</g>
 <path class="answer" d="M193,360 H182"/>
 <text class="edge-label" x="190" y="338" text-anchor="end">no</text>
-<rect class="node" x="30" y="340" width="150" height="40" rx="10"/>
-<text class="label" x="105" y="357" text-anchor="middle">Ask to repair it</text>
-<text class="small" x="105" y="372" text-anchor="middle">only once</text>
+<g data-step="repair">
+  <rect class="node ai" x="30" y="340" width="150" height="40" rx="10"/>
+  <text class="label" x="105" y="357" text-anchor="middle">Ask to repair it</text>
+  <text class="small" x="105" y="372" text-anchor="middle">only once</text>
+</g>
 <path class="back" d="M105,340 V282"/>
 <path class="answer" d="M293,260 H380"/>
 <text class="edge-label" x="312" y="254" text-anchor="middle">no</text>
 <path class="answer" style="marker-end:none" d="M297,360 H326 V260"/>
 <text class="edge-label" x="320" y="316" text-anchor="end">wrong</text>
 <text class="edge-label" x="320" y="329" text-anchor="end">again</text>
-<rect class="night-box" x="362" y="200" width="336" height="212" rx="14"/>
-<text class="group night" x="374" y="218" text-anchor="start">OpenRouter</text>
-<rect class="node ai" x="382" y="240" width="150" height="40" rx="10"/>
-<text class="label" x="457" y="257" text-anchor="middle">Ask the model</text>
-<text class="small" x="457" y="272" text-anchor="middle">with a time limit</text>
+<g data-step="services">
+  <rect class="night-box" x="362" y="200" width="336" height="212" rx="14"/>
+  <text class="group night" x="374" y="218" text-anchor="start">OpenRouter</text>
+</g>
+<g data-step="ask">
+  <rect class="node ai" x="382" y="240" width="150" height="40" rx="10"/>
+  <text class="label" x="457" y="257" text-anchor="middle">Ask the model</text>
+  <text class="small" x="457" y="272" text-anchor="middle">with a time limit</text>
+</g>
 <path class="next" d="M532,260 H547"/>
-<polygon class="question" points="597,230 645,260 597,290 549,260"/>
-<text class="small" x="597" y="264" text-anchor="middle">Answer?</text>
+<g data-step="answered">
+  <polygon class="question" points="597,230 645,260 597,290 549,260"/>
+  <text class="small" x="597" y="264" text-anchor="middle">Answer?</text>
+</g>
 <path class="answer" d="M597,290 V328"/>
 <text class="edge-label" x="605" y="313" text-anchor="start">yes</text>
-<polygon class="question" points="597,330 649,360 597,390 545,360"/>
-<text class="small" x="597" y="364" text-anchor="middle">Right form?</text>
+<g data-step="form">
+  <polygon class="question" points="597,330 649,360 597,390 545,360"/>
+  <text class="small" x="597" y="364" text-anchor="middle">Right form?</text>
+</g>
 <path class="answer" d="M545,360 H534"/>
 <text class="edge-label" x="542" y="338" text-anchor="end">no</text>
-<rect class="node" x="382" y="340" width="150" height="40" rx="10"/>
-<text class="label" x="457" y="357" text-anchor="middle">Ask to repair it</text>
-<text class="small" x="457" y="372" text-anchor="middle">only once</text>
+<g data-step="repair">
+  <rect class="node ai" x="382" y="340" width="150" height="40" rx="10"/>
+  <text class="label" x="457" y="357" text-anchor="middle">Ask to repair it</text>
+  <text class="small" x="457" y="372" text-anchor="middle">only once</text>
+</g>
 <path class="back" d="M457,340 V282"/>
 <path class="answer" d="M645,260 H732"/>
 <text class="edge-label" x="664" y="254" text-anchor="middle">no</text>
 <path class="answer" style="marker-end:none" d="M649,360 H678 V260"/>
 <text class="edge-label" x="672" y="316" text-anchor="end">wrong</text>
 <text class="edge-label" x="672" y="329" text-anchor="end">again</text>
-<rect class="night-box" x="714" y="200" width="336" height="212" rx="14"/>
-<text class="group night" x="726" y="218" text-anchor="start">Gemini</text>
-<rect class="node ai" x="734" y="240" width="150" height="40" rx="10"/>
-<text class="label" x="809" y="257" text-anchor="middle">Ask the model</text>
-<text class="small" x="809" y="272" text-anchor="middle">with a time limit</text>
+<g data-step="services">
+  <rect class="night-box" x="714" y="200" width="336" height="212" rx="14"/>
+  <text class="group night" x="726" y="218" text-anchor="start">Gemini</text>
+</g>
+<g data-step="ask">
+  <rect class="node ai" x="734" y="240" width="150" height="40" rx="10"/>
+  <text class="label" x="809" y="257" text-anchor="middle">Ask the model</text>
+  <text class="small" x="809" y="272" text-anchor="middle">with a time limit</text>
+</g>
 <path class="next" d="M884,260 H899"/>
-<polygon class="question" points="949,230 997,260 949,290 901,260"/>
-<text class="small" x="949" y="264" text-anchor="middle">Answer?</text>
+<g data-step="answered">
+  <polygon class="question" points="949,230 997,260 949,290 901,260"/>
+  <text class="small" x="949" y="264" text-anchor="middle">Answer?</text>
+</g>
 <path class="answer" d="M949,290 V328"/>
 <text class="edge-label" x="957" y="313" text-anchor="start">yes</text>
-<polygon class="question" points="949,330 1001,360 949,390 897,360"/>
-<text class="small" x="949" y="364" text-anchor="middle">Right form?</text>
+<g data-step="form">
+  <polygon class="question" points="949,330 1001,360 949,390 897,360"/>
+  <text class="small" x="949" y="364" text-anchor="middle">Right form?</text>
+</g>
 <path class="answer" d="M897,360 H886"/>
 <text class="edge-label" x="894" y="338" text-anchor="end">no</text>
-<rect class="node" x="734" y="340" width="150" height="40" rx="10"/>
-<text class="label" x="809" y="357" text-anchor="middle">Ask to repair it</text>
-<text class="small" x="809" y="372" text-anchor="middle">only once</text>
+<g data-step="repair">
+  <rect class="node ai" x="734" y="340" width="150" height="40" rx="10"/>
+  <text class="label" x="809" y="357" text-anchor="middle">Ask to repair it</text>
+  <text class="small" x="809" y="372" text-anchor="middle">only once</text>
+</g>
 <path class="back" d="M809,340 V282"/>
 <path class="answer" d="M997,260 H1043 V85 H1037"/>
 <text class="edge-label" x="1016" y="254" text-anchor="middle">no</text>
@@ -126,14 +166,21 @@
 <text class="edge-label" x="605" y="428" text-anchor="start">yes</text>
 <path class="answer" d="M949,390 V436 H660 V463"/>
 <text class="edge-label" x="957" y="428" text-anchor="start">yes</text>
-<rect class="node guard" x="470" y="465" width="220" height="40" rx="10"/>
-<text class="label" x="580" y="482" text-anchor="middle">Check quote, numbers, sources</text>
-<text class="code" x="580" y="497" text-anchor="middle">agents.py</text>
+<g data-step="proof">
+  <rect class="node guard" x="470" y="465" width="220" height="40" rx="10"/>
+  <text class="label" x="580" y="482" text-anchor="middle">Check quote, numbers, sources</text>
+  <text class="code" x="580" y="497" text-anchor="middle">agents.py</text>
+</g>
 <path class="result" d="M690,485 H734"/>
-<ellipse class="end" cx="778" cy="485" rx="42" ry="22"/>
-<text class="label" x="778" y="489" text-anchor="middle">Used</text>
-<text class="small" x="14" y="481" text-anchor="start">Every call is recorded: service, model, time, tokens</text>
-<text class="small" x="14" y="497" text-anchor="start">and result. The text itself is never recorded.</text>
+<g data-step="used">
+  <ellipse class="end" cx="778" cy="485" rx="42" ry="22"/>
+  <text class="label" x="778" y="489" text-anchor="middle">Used</text>
+</g>
+<g data-step="recorded">
+  <rect class="node saved" x="8" y="463" width="290" height="42" rx="10"/>
+  <text class="small" x="14" y="481" text-anchor="start">Every call is recorded: service, model, time, tokens</text>
+  <text class="small" x="14" y="497" text-anchor="start">and result. The text itself is never recorded.</text>
+</g>
 <path class="next" d="M14,537 H44"/>
 <text class="small" x="52" y="541" text-anchor="start">Next step</text>
 <path class="answer" d="M122,537 H152"/>
