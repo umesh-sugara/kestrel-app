@@ -29,6 +29,8 @@ select = ["E", "F", "I", "B", "UP", "SIM", "C90", "PLR0913"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-m 'not live'"
+# A test that passes leaves no files behind. Without this one run leaves about 250 MB.
+tmp_path_retention_policy = "failed"
 markers = ["live: asks a real AI service. Only a person starts it: pytest -m live"]
 
 [tool.pylint.similarities]

@@ -280,6 +280,18 @@ ASSUMPTIONS = Table(
             "Kestrel's calendar",
         ),
         ("The points and limits of the score", "Our guess", "Low", "Test on the last two years"),
+        (
+            "Both systems use the same number for a client",
+            "Our guess",
+            "Low",
+            "Compare the two lists of clients in the first week",
+        ),
+        (
+            "Building it for the pilot takes 4 to 6 weeks",
+            "Our guess",
+            "Low",
+            "The AI Engineer names the real number in the two weeks of tests",
+        ),
     ),
 )
 SUCCESS = Table(
@@ -460,8 +472,33 @@ PART_A = (
         ),
     ),
     Topic(
+        "Is the problem big enough?",
+        "Yes, if more clients shrink than the two that left. We count that before anybody pays for a pilot.",
+        (
+            f"₹3.2 crore is {config.LOST_ORDERS_LAKH / config.REVENUE_LAKH:.1%} of Kestrel's revenue of "
+            f"₹900 crore. "
+            "So it is fair to ask why this comes first.",
+            Lines(
+                "Why we still start here",
+                (
+                    "The number counts only the two key clients that left. A client that stays and buys less "
+                    "is not in it.",
+                    "The extract shows how much that can be. At the pace of the last quarter, its two "
+                    "clients "
+                    "in danger buy ₹1.16 crore a year less than at the pace of the first. Both are still "
+                    "clients.",
+                    "The first step is small. The data is there already, and the same view of a client also "
+                    "shortens the quarterly review.",
+                ),
+            ),
+            "**What we do not know:** how many of the 960 key clients shrink like this. So it is not part of "
+            "our benefit. The two weeks of tests count it. If the two lost clients turn out to be an "
+            "exception, we say so and advise against the pilot.",
+        ),
+    ),
+    Topic(
         "What did we assume, and how sure are we?",
-        "Ten assumptions. Six of them are our own guess, and each one says how to check it.",
+        "Twelve assumptions. Eight of them are our own guess, and each one says how to check it.",
         (ASSUMPTIONS,),
     ),
     Topic(
@@ -753,6 +790,41 @@ TEST_CASES = Table(
         )
     ),
 )
+BUILD = Table(
+    title="The order of the build",
+    headings=("Step", "What changes", "Done when"),
+    rows=(
+        (
+            "First: the data",
+            "The file of the quoting tool comes through S3, and Salesforce through a user that can only "
+            "read. "
+            "The clients of both systems are matched. Those without a match go on a list for a person",
+            "Every client of the pilot region shows the same orders and cases as the two systems",
+        ),
+        (
+            "Then: storage and schedule",
+            "Postgres replaces the SQLite file. The scan starts by itself at night and raises an alarm if it "
+            "fails. AI reads only the clients that have something new",
+            "The scan ran five nights in a row without help",
+        ),
+        (
+            "Then: the AI models",
+            "Amazon Bedrock replaces the public service. The ten test cases run again, together with a few "
+            "hundred real notes that reps have marked by hand",
+            "All ten cases pass three times in a row, and we know how many warning signs a model misses",
+        ),
+        (
+            "Then: sign-in and access",
+            "Microsoft Entra ID replaces the demo users. The role and the territories come from Salesforce",
+            "The security test of IT finds no client in the wrong hands",
+        ),
+        (
+            "Last: messages",
+            "Alerts go out through Outlook and Slack, and the app counts who opens it",
+            "Each rep of the pilot got a test alert about a client of their own",
+        ),
+    ),
+)
 STEPS = (
     (
         "1. Check against the past",
@@ -761,19 +833,25 @@ STEPS = (
         "before the two big accounts left. We also count how many healthy clients it would have marked.",
     ),
     (
-        "2. Pilot in one region",
+        "2. Build for the real systems",
+        0,
+        "4 to 6 weeks. This is our guess, and the AI Engineer names the real number. It starts only if the "
+        "check against the past is good.",
+    ),
+    (
+        "3. Pilot in one region",
         10,
         "90 days, about 80 key clients. Two of the ten should be reps who dislike new tools. The training is "
         "one short session on their own clients, without slides.",
     ),
     (
-        "3. The whole region",
+        "4. The whole region",
         30,
         "The points and limits are set again from what the pilot showed. The first ten reps train the "
         "others.",
     ),
     (
-        "4. All four regions",
+        "5. All four regions",
         config.REPS,
         "About 960 key clients. Each night AI reads only the clients that have something new.",
     ),
@@ -835,6 +913,18 @@ PART_C = (
         (Drawn.PRODUCTION, PARTS_OF_THE_SOLUTION, WORKFLOW, PLAN),
     ),
     Topic(
+        "What changes between the demo and production, and in which order?",
+        "Five steps, the data first and the messages last. Each one has a clear end.",
+        (
+            BUILD,
+            "**4 to 6 weeks is our guess, and we are not sure of it.** It depends most on how fast IT gives "
+            "access to Salesforce and to the file. So we ask for that on the first day of the tests.",
+            "**What stays as it is:** the score, the access rule, the checks of the AI answers and the test "
+            "cases. With two weeks of tests before and 90 days of pilot after the build, Kestrel can decide "
+            "about all reps after about five months.",
+        ),
+    ),
+    Topic(
         "Who may see what?",
         "A rep sees the clients of their territories, a manager the region, the head of sales everything.",
         (ROLES, OTHER_AREA),
@@ -866,6 +956,9 @@ PART_C = (
                     "The second check knows the same forms as the first one. Please add an independent one.",
                 ),
             ),
+            "**The old notes in Salesforce stay as they are.** Arjun says that they have phone numbers in "
+            "them, and that nobody has cleaned them up. The app only reads. It cleans its own copy before AI "
+            "sees it. The same rules can give Arjun a list of the notes to clean, and a person changes them.",
             PRIVATE_WORDS,
             ORDER_TO_AI,
         ),
@@ -914,7 +1007,7 @@ PART_C = (
                     "Offer a price, a discount or a delivery date.",
                     "Show a client to somebody without the right to see it.",
                     "Put a score or a private detail into the file for a client.",
-                    "Let AI give a health or make it better.",
+                    "Let AI give a score, or raise a health.",
                     "Send Kestrel's data to a public AI service.",
                     "Write into Salesforce. A later phase that saves call notes needs a new decision.",
                     "Hide that AI did not run.",
@@ -949,7 +1042,7 @@ PART_C = (
     ),
     Topic(
         "How do we roll it out, and why will reps use it?",
-        "Two weeks of tests, then 10, 30 and all 120 reps. After each step Kestrel can stop.",
+        "Tests, the build, then 10, 30 and all 120 reps. After each step Kestrel can stop.",
         (
             Drawn.ROLLOUT,
             Lines(
@@ -966,7 +1059,7 @@ PART_C = (
     ),
     Topic(
         "Where do we need your view?",
-        "Six questions to the AI Engineer. On each of them you know more than we do.",
+        "Seven questions to the AI Engineer. On each of them you know more than we do.",
         (
             Lines(
                 "Open questions",
@@ -982,8 +1075,28 @@ PART_C = (
                     "morning. Is that fine for IT?",
                     "How do we test a changed prompt before it goes live, and who approves it?",
                     "What should raise an alarm at night, and who gets it?",
+                    "Are 4 to 6 weeks realistic for the build, and would you change its order?",
                 ),
             ),
+        ),
+    ),
+    Topic(
+        "How do we work together during the build?",
+        "We stay on the project until the pilot is decided. The engineer decides how it is built.",
+        (
+            Lines(
+                "What we do in these weeks",
+                (
+                    "We bring the ten test cases on the first day. Each mistake that we find in real data "
+                    "becomes one more case.",
+                    "We ask Priya and Arjun when something about the business is not clear, so that the "
+                    "engineer does not have to guess.",
+                    "We sit with reps and mark real notes: which ones have a warning sign, and which do not.",
+                    "Once a week Priya and Arjun see what works on real data.",
+                ),
+            ),
+            "If a change of the build also changes what a rep sees or what the score means, we decide "
+            "together.",
         ),
     ),
     Topic(
@@ -1248,6 +1361,32 @@ PART_D = (
         "Where was AI wrong, and how was it fixed?",
         "In five places that mattered. Most of them were found by a reviewer or by reading.",
         (WRONG, MADE_UP),
+    ),
+    Topic(
+        "Where did AI help, and where not?",
+        "It helped to build, to search and to find gaps. It did not help with taste or with missing numbers.",
+        (
+            Lines(
+                "It helped",
+                (
+                    "It wrote the app, the Excel files and more than 1,000 tests.",
+                    "It searched how others build a health score. The answer changed our plan: rules give "
+                    "the "
+                    "score, and AI is one input at most.",
+                    "Fresh reviewers found gaps that I had not seen, such as the phone number with a slash.",
+                ),
+            ),
+            Lines(
+                "It did not help",
+                (
+                    "It could not tell that its own first page was poor. I had to look at it.",
+                    "It could not know Kestrel's margin, or how many orders can be kept. These stay guesses "
+                    "until somebody measures them.",
+                    "It likes to add: one more step, one more check, one more text. A person has to say "
+                    "stop.",
+                ),
+            ),
+        ),
     ),
     Topic(
         "What would I do differently?",

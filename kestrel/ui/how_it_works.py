@@ -66,7 +66,7 @@ PROBLEMS = Table(
             "This demo: alert, page of the client, Excel review",
             "Now",
             "The score warns at least 60 days before an account leaves, and a review takes under 1 hour",
-            "2 weeks of tests, 90 days of pilot",
+            "2 weeks of tests, the build, 90 days of pilot",
         ),
         (
             "Close dates are in the past",
@@ -106,7 +106,7 @@ PROBLEMS = Table(
 )
 SAME_BASE = (
     "The nightly reading of Salesforce and the quoting tool. A new source is one more reader.",
-    "The cleaning. Phone numbers, email addresses and prices are taken out before AI sees a text.",
+    "The cleaning. Phone numbers, email addresses and price lists are taken out before AI sees a text.",
     "The rule who may see which client. It is checked in one place, for every page and every message.",
     "The AI steps with their checks: a sentence without proof is dropped, whoever wrote it.",
     "The messages in Outlook and Slack, and the answers of the reps.",

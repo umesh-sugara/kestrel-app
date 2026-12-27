@@ -23,6 +23,7 @@ PRICE_LIST_FROM = 3
 
 # --- The business case. The first numbers are from Kestrel, the guesses are ours ---
 
+REVENUE_LAKH = 90_000  # ₹900 crore per year
 REPS = 120
 REP_COST_LAKH = 18  # per year
 ACCOUNTS_PER_REP = 8

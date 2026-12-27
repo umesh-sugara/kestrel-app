@@ -58,7 +58,7 @@
 <path class="next" d="M790,89 H828"/>
 <rect class="later-box" x="10" y="146" width="1060" height="156" rx="14"/>
 <text class="group later" x="24" y="163" text-anchor="start">PHASE 1: MAKE IT REAL</text>
-<text class="small" x="1056" y="163" text-anchor="end">two weeks of tests, then 90 days with 10 reps</text>
+<text class="small" x="1056" y="163" text-anchor="end">two weeks of tests, the build, then 90 days with 10 reps</text>
 <g data-step="real_problem">
   <rect class="node" x="30" y="176" width="210" height="46" rx="10"/>
 <text class="label" x="135" y="196" text-anchor="middle">The demo runs on local files</text>

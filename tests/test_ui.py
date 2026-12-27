@@ -13,7 +13,18 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from kestrel import access, config, qbr, scan, store, stories
-from kestrel.schema import Account, Activity, Case, Delivery, Opportunity, ScanError, Step, User
+from kestrel.schema import (
+    Account,
+    Activity,
+    Band,
+    Case,
+    Delivery,
+    Opportunity,
+    QuarterOrders,
+    ScanError,
+    Step,
+    User,
+)
 from kestrel.ui import cards, parts
 from kestrel.ui.graph import drawing as draw_graph
 
@@ -1127,7 +1138,8 @@ def test_every_line_of_the_case_has_the_question_and_its_answer(app):
         "ask Priya, Arjun", "leave out", "really calculate", "data get in", "mocked", "prove",
         "in production", "Who may see what", "customer data", "price list", "never do?", "it works",
         "roll it out", "your view", "Who owns what", "Which tools", "set up", "Prompt 1", "Prompt 5",
-        "maker and the checker", "AI wrong", "differently",
+        "maker and the checker", "AI wrong", "differently", "big enough", "between the demo and production",
+        "work together", "Where did AI help",
     ],
 )  # fmt: skip
 def test_every_question_of_the_case_has_its_own_line(app, words):
@@ -1172,6 +1184,43 @@ def test_the_written_response_shows_the_same_drawing():
     written = WRITTEN_RESPONSE.read_text("utf-8")
     [source] = re.findall(r'<img src="(.+?)"', written)
     assert (Path("docs") / source).resolve() == Path("kestrel/ui/production.svg").resolve()
+
+
+def test_the_loss_stands_beside_the_revenue_and_the_clients_that_shrink(app):
+    """₹3.2 crore counts only clients that left. The other number is worked out from the extract."""
+    by_client = {}
+    for quarter in sorted(store.read_files()[QuarterOrders], key=lambda row: row.ends_on):
+        by_client.setdefault(quarter.account_id, []).append(quarter.value_lakh)
+    in_danger = [
+        one.account_id for one in access.list_clients("menon") if one.score and one.score.band is Band.DANGER
+    ]
+    less = sum(4 * (by_client[one][0] - by_client[one][-1]) for one in in_danger)
+    shown = open_page(app, parts.CASE_PAGE)
+    assert f"₹{less / 100:.2f} crore a year less" in shown
+    assert f"{config.LOST_ORDERS_LAKH / config.REVENUE_LAKH:.1%} of" in shown
+
+
+def test_the_way_to_the_real_product_has_an_order_and_each_step_an_end(app):
+    open_page(app, parts.CASE_PAGE)
+    rows = table_in(app, "C. Handover")
+    start = rows.index(["Step", "What changes", "Done when"]) + 1
+    steps = [row for row in rows[start : start + 5] if len(row) == 3]
+    for words, row in zip(("S3", "Postgres", "Bedrock", "Entra ID", "Outlook"), steps, strict=True):
+        assert words in row[1] and len(row[2]) > 20, words
+
+
+@pytest.mark.skipif(not WRITTEN_RESPONSE.exists(), reason="The public copy has no docs folder")
+def test_page_and_written_response_have_the_same_assumptions(app):
+    open_page(app, parts.CASE_PAGE)
+    how_sure = {"High", "Medium", "Low"}
+    on_page = [row for row in table_in(app, "A. Business case") if len(row) == 4 and row[2] in how_sure]
+    written = re.findall(r"<td>(?:<strong>)?(High|Medium|Low)<", WRITTEN_RESPONSE.read_text("utf-8"))
+    assert [row[2] for row in on_page] == written
+    [label] = [label for label in topics(app) if "assume" in label]
+    names = ["Ten", "Eleven", "Twelve", "Thirteen"]
+    assert f"{names[len(on_page) - 10]} assumptions" in label
+    guesses = {6: "Six", 7: "Seven", 8: "Eight", 9: "Nine"}
+    assert guesses[sum("guess" in row[1] for row in on_page)] in label
 
 
 def test_the_worth_is_calculated_and_moves_with_the_numbers_of_the_reader(app):

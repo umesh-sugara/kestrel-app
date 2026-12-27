@@ -788,7 +788,7 @@ def _make_it_real() -> list[Card]:
             "The demo runs on local files",
             "It shows that the idea works. It cannot help a rep before it reads the real systems.",
             (
-                "Two weeks before any rep uses it, the score is tested on two years of past data.",
+                "For two weeks, before any rep uses it, the score is tested on two years of past data.",
                 "It has to warn at least 60 days before the two lost accounts left.",
             ),
             ("Two years of orders and cases, and the names and dates of the lost accounts",),
@@ -814,6 +814,7 @@ def _make_it_real() -> list[Card]:
                 "AI runs on Amazon Bedrock inside the account, so no text goes to a public AI service.",
                 "Postgres keeps the scans and the answers to alerts.",
                 "Everybody signs in with the Microsoft account they already have, through Entra ID.",
+                "The build takes about 4 to 6 weeks. This is our guess.",
             ),
             ("A security test by IT: nobody may see a client that is not theirs.",),
         ),
@@ -933,7 +934,7 @@ def _calls() -> list[Card]:
             "After a meeting a message in Slack asks: what did you agree, and what is next? Two lines, or a "
             "voice message.",
             (
-                "Code takes out phone numbers and prices first. Then AI writes the note in the form of "
+                "Code takes out phone numbers and price lists first. Then AI writes the note in the form of "
                 "Salesforce.",
                 "AI adds nothing that the rep did not say. The same checks as today.",
             ),
