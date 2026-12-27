@@ -15,7 +15,7 @@ Kestrel Industrial Supplies, its people and its clients are fictional. This is a
 | Sign-in | Mocked: pick a demo user. The real product would use Microsoft Entra ID |
 | Alerts and emails | Mocked: a preview, nothing is sent |
 
-The phone number in one call note is a dummy.
+The mobile number in one call note is a dummy, 90000 00000. The tests use the same one.
 
 ## Run it
 
@@ -27,3 +27,15 @@ uv run --no-dev streamlit run app.py
 ```
 
 Then open http://localhost:8501 and pick a demo user. No AI key is needed.
+
+## Look inside
+
+`ARCHITECTURE.md` says what belongs where, and which rules the checks enforce.
+
+```
+uv sync
+uv run pytest -n 6
+uv run lint-imports
+```
+
+The tests need no AI key and no network.

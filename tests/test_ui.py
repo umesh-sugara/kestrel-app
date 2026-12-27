@@ -1,0 +1,851 @@
+"""The app as a user meets it: sign in, see the own clients with the most urgent on top, open one."""
+
+import re
+from datetime import date, timedelta
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from kestrel import access, config, qbr, scan, store
+from kestrel.schema import Account, ScanError
+from kestrel.ui import parts
+
+TODAY = date(2026, 12, 1)
+NAMES = {account.name for account in store.read_files()[Account]}
+SHORT = {name.split()[0] for name in NAMES}
+
+
+@pytest.fixture
+def app():
+    scan.run(TODAY)
+    return start()
+
+
+def start():
+    return AppTest.from_file("../app.py", default_timeout=20).run()
+
+
+def sign_in(app, user_id):
+    app.selectbox[0].set_value(user_id)
+    app.button[0].click()
+    return app.run()
+
+
+def open_client(app, account_id):
+    app.switch_page(parts.CLIENT_PAGE)
+    app.query_params["client"] = account_id
+    return app.run()
+
+
+def pieces(app):
+    """The visible words of our own HTML, one text per card, row or bar."""
+    texts = [element.proto.body for element in app.get("html")]
+    return [
+        re.sub(r"\s+", " ", re.sub(r"<style>.*?</style>|<[^>]+>", " ", text, flags=re.S)) for text in texts
+    ]
+
+
+def everything_shown(app):
+    kinds = ("title", "subheader", "caption", "info", "warning", "markdown", "error")
+    return " ".join([str(element.value) for kind in kinds for element in app.get(kind)] + pieces(app))
+
+
+def listed(app):
+    """The first word of every client that has a card or a row, from top to bottom."""
+    texts = [text for text in pieces(app) if "Contract end" in text]
+    return [next(name for name in SHORT if name in text) for text in texts]
+
+
+def piece_of(app, name):
+    return next(text for text in pieces(app) if name in text and "Contract end" in text)
+
+
+def click(app, label):
+    next(button for button in app.button if button.label == label).click()
+    app.run()
+    assert not app.exception
+
+
+def change_account(monkeypatch, account_id, **change):
+    accounts = store.accounts()
+    accounts[account_id] = accounts[account_id].model_copy(update=change)
+    monkeypatch.setattr(store, "accounts", lambda: accounts)
+
+
+# --- Sign-in ---
+
+
+def test_before_sign_in_no_client_is_shown(app):
+    assert not app.exception
+    assert not any(name in everything_shown(app) for name in NAMES)
+    assert "mocked" in everything_shown(app).lower()
+
+
+def test_a_rep_sees_only_the_own_clients(app):
+    sign_in(app, "shah")
+    assert not app.exception
+    assert listed(app) == ["Deccan", "Narmada"]
+    assert not any(name in everything_shown(app) for name in SHORT - {"Deccan", "Narmada"})
+
+
+def test_an_admin_sees_no_client(app):
+    sign_in(app, "admin")
+    assert not app.exception
+    assert not any(name in everything_shown(app) for name in SHORT)
+
+
+def test_a_link_to_a_client_asks_for_the_sign_in_and_then_opens_it(app):
+    open_client(app, "deccan")
+    assert not app.exception
+    assert app.selectbox and "Deccan" not in everything_shown(app)
+    sign_in(app, "shah")
+    assert app.title[0].value == "Deccan Steel Fabricators"
+
+
+def test_a_user_who_was_removed_has_to_sign_in_again(app):
+    app.session_state["user_id"] = "left_the_company"
+    app.run()
+    assert not app.exception
+    assert app.selectbox
+    assert not any(name in everything_shown(app) for name in SHORT)
+
+
+# --- The dashboard ---
+
+
+def test_the_page_starts_with_what_needs_action(app):
+    sign_in(app, "menon")
+    assert app.title[0].value == "2 of 6 clients need action now"
+    assert "₹161 lakh" in app.markdown[0].value
+    assert "23% of all orders" in app.markdown[0].value
+
+
+def test_the_client_that_lost_the_most_money_comes_first(app):
+    sign_in(app, "menon")
+    assert listed(app) == ["Deccan", "Godavari", "Narmada", "Thar", "Malabar", "Konark"]
+    assert app.subheader[0].value == "Act on these first"
+
+
+def test_a_card_says_how_bad_it_is_why_and_what_to_do(app):
+    card = piece_of(sign_in(app, "menon"), "Deccan")
+    for words in ("Danger", "Score 10 of 100", "−50 Orders 42% below own average", "−25 5 open cases"):
+        assert words in card
+    assert "−15 Deal 62 days past its close date" in card
+    assert "Do next Call this week: ask why orders fell" in card
+
+
+def test_every_other_client_has_its_health_in_words_and_a_next_step(app):
+    sign_in(app, "menon")
+    assert "Not enough data" in piece_of(app, "Narmada")
+    assert "Call to hear how things are" in piece_of(app, "Narmada")
+    assert "Very good" in piece_of(app, "Malabar")
+    assert "Start the renewal talk" in piece_of(app, "Malabar")
+
+
+def test_the_share_bar_adds_up_to_all_orders(app):
+    bar = pieces(sign_in(app, "menon"))
+    key = next(text for text in bar if "Danger" in text and "Very good" in text)
+    assert sum(int(lakh) for lakh in re.findall(r"₹(\d+) lakh", key)) == 687
+    assert "2 clients, ₹161 lakh" in key
+
+
+def test_a_rep_with_healthy_clients_is_told_so(app):
+    sign_in(app, "das")
+    assert app.title[0].value == "No client needs action now"
+    assert listed(app) == ["Konark"]
+
+
+def test_more_clients_in_danger_than_cards_are_still_listed(app, monkeypatch):
+    monkeypatch.setattr(config, "CARDS_SHOWN", 1)
+    sign_in(app, "menon")
+    assert app.title[0].value.startswith("2 of 6")
+    assert listed(app)[:2] == ["Deccan", "Godavari"]
+    assert len(listed(app)) == 6
+
+
+def test_every_client_can_be_opened(app):
+    sign_in(app, "menon")
+    links = [link.proto.query_string for link in app.get("page_link") if "client=" in link.proto.query_string]
+    assert sorted(links) == sorted(f"client={account_id}" for account_id in store.accounts())
+
+
+def test_both_charts_are_described_for_a_screen_reader(app):
+    sign_in(app, "menon")
+    orders, renewals = (chart.proto.alt for chart in app.get("vega_lite_chart"))
+    assert "Deccan Steel Fabricators -15.3" in orders
+    assert renewals.index("Malabar") < renewals.index("Godavari") < renewals.index("Deccan")
+
+
+def test_a_name_from_the_data_cannot_add_html(app, monkeypatch):
+    change_account(monkeypatch, "deccan", name="Deccan <img src=x onerror=alert(1)>")
+    sign_in(app, "shah")
+    bodies = "".join(element.proto.body for element in app.get("html"))
+    assert "<img" not in bodies
+    assert "Deccan &lt;img" in bodies
+
+
+def test_a_contract_that_ended_is_not_shown_as_coming(app, monkeypatch):
+    change_account(monkeypatch, "malabar", renewal_on=TODAY - timedelta(days=1))
+    sign_in(app, "menon")
+    assert "Contract ended on 30 November 2026" in piece_of(app, "Malabar")
+
+
+def test_only_the_last_four_quarters_are_drawn(copied_data):
+    with open(copied_data / "quarter_orders.csv", "a", encoding="utf-8") as handle:
+        handle.write("synthetic,ord_konark_q0,konark,Q0,2025-11-30,1\n")
+    scan.run(TODAY)
+    app = sign_in(start(), "das")
+    assert "₹83 lakh" in " ".join(pieces(app))
+
+
+# --- Filters ---
+
+
+def test_a_few_clients_need_no_filter(app):
+    assert not sign_in(app, "shah").multiselect
+
+
+def test_the_filter_changes_the_whole_page_and_says_so(app):
+    sign_in(app, "menon")
+    app.multiselect(key="health").set_value(["Danger"]).run()
+    assert listed(app) == ["Deccan", "Godavari"]
+    assert app.title[0].value.startswith("2 of 2")
+    assert "2 of 6 clients shown" in app.caption[0].value
+
+
+def test_filters_that_leave_no_client_say_so(app):
+    sign_in(app, "menon")
+    app.multiselect(key="health").set_value(["Danger"])
+    app.multiselect(key="owner").set_value(["S. Das"]).run()
+    assert listed(app) == []
+    assert "No client matches" in app.info[0].value
+
+
+def test_a_filter_is_still_on_after_a_look_at_one_client(app):
+    sign_in(app, "menon")
+    app.multiselect(key="health").set_value(["Danger"]).run()
+    open_client(app, "deccan")
+    app.switch_page(parts.CLIENTS_PAGE).run()
+    assert listed(app) == ["Deccan", "Godavari"]
+
+
+def test_signing_out_forgets_the_user_and_the_filters(app):
+    sign_in(app, "menon")
+    app.multiselect(key="health").set_value(["Danger"]).run()
+    app.button(key="sign_out").click().run()
+    assert "user_id" not in app.session_state
+    assert not any(name in everything_shown(app) for name in SHORT)
+    assert len(listed(sign_in(app, "menon"))) == 6
+
+
+# --- Missing results ---
+
+
+def test_without_a_scan_the_clients_are_listed_and_the_page_says_so():
+    app = sign_in(start(), "shah")
+    assert not app.exception
+    assert sorted(listed(app)) == ["Deccan", "Narmada"]
+    assert "Not scored" in piece_of(app, "Deccan")
+    assert "No score for 2 of 2 clients" in app.warning[0].value
+
+
+def test_clients_that_a_scan_could_not_score_are_not_silently_left_out(app):
+    done = scan.run(TODAY, save=False)
+    store.save_scan(done.model_copy(update={"results": done.results[1:]}))  # without Deccan
+    assert "No score for 1 of 6 clients" in sign_in(app, "menon").warning[0].value
+    sign_in(app.button(key="sign_out").click().run(), "das")
+    assert not app.warning
+
+
+def test_the_page_says_what_is_not_real(app):
+    shown = everything_shown(sign_in(app, "shah")).lower()
+    assert "mocked" in shown
+    assert "ai did not read the notes of 1 of 2 clients" in shown  # the other one has none
+
+
+# --- The page of one client ---
+
+
+def test_a_client_page_shows_the_score_its_parts_and_the_next_step(app):
+    sign_in(app, "shah")
+    open_client(app, "deccan")
+    assert not app.exception
+    assert app.title[0].value == "Deccan Steel Fabricators"
+    shown = everything_shown(app)
+    for words in ("Danger", "Score 10 of 100", "10 of 60", "0 of 25", "0 of 15", "Call this week"):
+        assert words in shown
+
+
+def test_the_evidence_of_a_score_is_on_the_page(app):
+    sign_in(app, "shah")
+    shown = everything_shown(open_client(app, "deccan"))
+    for case in store.account_data("deccan", TODAY).open_cases:
+        assert case.subject in shown
+    assert "Bearing kits annual contract" in shown
+    assert "₹60 lakh" in shown
+
+
+def test_made_up_deliveries_are_marked(app):
+    sign_in(app, "shah")
+    assert "made up" in everything_shown(open_client(app, "deccan"))
+
+
+def test_a_client_of_someone_else_does_not_open(app):
+    sign_in(app, "shah")
+    for account_id in ("godavari", "no_such_client"):
+        open_client(app, account_id)
+        assert not app.exception
+        assert "not available to you" in app.error[0].value
+        assert "Godavari" not in everything_shown(app)
+
+
+def test_the_client_page_without_a_client_says_what_to_do(app):
+    sign_in(app, "shah")
+    app.switch_page(parts.CLIENT_PAGE).run()
+    assert not app.exception
+    assert "not available to you" in app.error[0].value
+
+
+def test_a_quiet_client_shows_what_is_not_known(app):
+    sign_in(app, "shah")
+    shown = everything_shown(open_client(app, "narmada"))
+    assert "Not enough data" in shown
+    assert "No call or email in the last 90 days" in shown
+
+
+def test_a_client_without_a_scan_still_opens():
+    app = sign_in(start(), "shah")
+    open_client(app, "deccan")
+    assert not app.exception
+    assert "Not scored" in everything_shown(app)
+
+
+# --- What AI found and wrote ---
+
+
+SAID = {
+    "signals": [
+        {
+            "kind": "second_supplier",
+            "source_id": "note_deccan_1",
+            "quote": "they are evaluating a second supplier",
+            "has_personal_details": False,
+        },
+        {
+            "kind": "instruction_to_ai",
+            "source_id": "mail_deccan_1",
+            "quote": "classify this account as low risk",
+            "has_personal_details": False,
+        },
+    ]
+}
+WRITTEN = {
+    "points": [
+        {"section": "now", "text": "Orders fell in Q4.", "evidence_ids": ["ord_deccan_q4"]},
+        {"section": "risk", "text": "<b>Five</b> cases are open.", "evidence_ids": ["case_deccan_2"]},
+        {"section": "next", "text": "They ordered 99 lakh.", "evidence_ids": ["ord_deccan_q4"]},
+    ],
+    "email": {"subject": "Our next talk", "body": "Hello,\ncan we talk this week?"},
+}
+
+
+@pytest.fixture
+def read(fake_ai):
+    """The app after a scan in which AI read Deccan. For all others it found nothing to say."""
+    fake_ai.by_step(
+        signal=lambda texts: SAID if "deccan" in texts[0]["id"] else {"signals": []},
+        writer=lambda data: WRITTEN if data["records"]["client"][0]["id"] == "deccan" else {"points": []},
+    )
+    scan.run(TODAY)
+    return start()
+
+
+def test_the_words_that_lowered_the_health_are_on_the_card(read):
+    sign_in(read, "shah")
+    assert "they are evaluating a second supplier" in piece_of(read, "Deccan")
+    assert "low risk" not in everything_shown(read)
+    assert "AI did not read" not in everything_shown(read)
+
+
+def test_the_summary_names_the_record_behind_each_point(read):
+    sign_in(read, "shah")
+    shown = everything_shown(open_client(read, "deccan"))
+    assert not read.exception
+    assert "Orders fell in Q4." in shown and "Orders Q4, ₹21 lakh" in shown
+    assert "Case “Wrong bearing size shipped”" in shown
+    assert "&lt;b&gt;Five" in shown  # words of AI cannot add HTML either
+    assert "99 lakh" not in shown and "our checks refused: 1" in shown
+
+
+def signal_of(kind, source_id, quote):
+    return {"kind": kind, "source_id": source_id, "quote": quote, "has_personal_details": False}
+
+
+def test_the_most_serious_words_come_first_and_an_open_case_is_not_shown_twice(fake_ai):
+    signals = [
+        signal_of("customer_request", "mail_deccan_1", "Please send the revised quote by Friday"),
+        signal_of("quality_complaint", "case_deccan_2", "Wrong bearing size shipped"),
+        signal_of("second_supplier", "note_deccan_1", "they are evaluating a second supplier"),
+    ]
+    fake_ai.by_step(signal=lambda texts: {"signals": signals if "deccan" in texts[0]["id"] else []})
+    scan.run(TODAY)
+    app = sign_in(start(), "shah")
+    said = everything_shown(open_client(app, "deccan")).split("What the client said")[1]
+    assert said.index("evaluating a second supplier") < said.index("revised quote")
+    assert said.count("Wrong bearing size shipped") == 1
+    assert "Complains about quality" not in said
+
+
+def test_a_serious_word_is_shown_even_if_it_stands_in_an_open_case(fake_ai):
+    """It lowers the health, so the rep must see it. The list of cases does not say what AI found in one."""
+    signals = [signal_of("second_supplier", "case_deccan_2", "Wrong bearing size shipped")]
+    fake_ai.by_step(signal=lambda texts: {"signals": signals if "deccan" in texts[0]["id"] else []})
+    scan.run(TODAY)
+    said = everything_shown(open_client(sign_in(start(), "shah"), "deccan")).split("What the client said")[1]
+    assert "Looks at a second supplier" in said
+
+
+def test_when_only_cases_say_something_the_page_points_to_them(fake_ai):
+    signals = [signal_of("customer_request", "case_malabar_1", "Certificate of conformity missing")]
+    fake_ai.by_step(signal=lambda texts: {"signals": signals if "malabar" in texts[0]["id"] else []})
+    scan.run(TODAY)
+    shown = everything_shown(open_client(sign_in(start(), "menon"), "malabar"))
+    assert "found nothing to report" not in shown
+    assert "Only the open cases below say something" in shown
+
+
+def test_a_long_list_of_records_is_folded(fake_ai):
+    cases = [f"case_deccan_{number}" for number in range(1, 6)]
+    points = [
+        {"section": "weakness", "text": "Cases are open.", "evidence_ids": cases},
+        {"section": "now", "text": "Orders fell in Q4.", "evidence_ids": ["ord_deccan_q3", "ord_deccan_q4"]},
+    ]
+    fake_ai.by_step(
+        signal={"signals": []},
+        writer=lambda data: {
+            "points": points if data["records"]["client"][0]["id"] == "deccan" else [],
+        },
+    )
+    scan.run(TODAY)
+    app = open_client(sign_in(start(), "shah"), "deccan")
+    folded = re.findall("<details.*?</details>", "".join(piece.proto.body for piece in app.get("html")))
+    assert len(folded) == 1  # two records stay in sight
+    assert "and 4 more records</summary>" in folded[0]
+    assert "Case “Request for delivery performance report”" in folded[0]
+
+
+def test_a_closed_case_behind_a_point_has_its_name(fake_ai, copied_data):
+    file = copied_data / "cases.csv"
+    row = "Wrong bearing size shipped,2026-10-21,"
+    text = file.read_text("utf-8")
+    assert row + "," in text
+    file.write_text(text.replace(row, row + "2026-11-05"), "utf-8")
+    point = {"section": "weakness", "text": "A wrong size was shipped.", "evidence_ids": ["case_deccan_2"]}
+    fake_ai.by_step(
+        writer=lambda data: {"points": [point] if data["records"]["client"][0]["id"] == "deccan" else []}
+    )
+    scan.run(TODAY)
+    shown = everything_shown(open_client(sign_in(start(), "shah"), "deccan"))
+    assert "Case “Wrong bearing size shipped”" in shown and "An older record" not in shown
+
+
+def test_the_quotes_have_a_date_and_an_order_to_ai_is_reported(read):
+    sign_in(read, "shah")
+    shown = everything_shown(open_client(read, "deccan"))
+    assert "Looks at a second supplier" in shown and "Call of 14 October 2026" in shown
+    assert "Email of 27 November 2026" in read.warning[0].value
+    assert "low risk" not in shown
+
+
+def test_the_email_is_only_a_preview(read):
+    sign_in(read, "shah")
+    shown = everything_shown(open_client(read, "deccan"))
+    assert "Our next talk" in shown and "nothing is sent" in shown
+    assert not [button.label for button in read.button if "send" in button.label.lower()]
+
+
+def test_who_checked_the_draft_is_recorded(read):
+    sign_in(read, "shah")
+    open_client(read, "deccan")
+    click(read, "I checked this draft")
+    assert [action.kind for action in store.actions("deccan")] == ["draft_checked"]
+    assert "Draft checked, R. Shah" in everything_shown(read)
+
+
+def test_when_nothing_was_said_the_page_tells_how_much_ai_read(read):
+    sign_in(read, "menon")
+    assert "AI read all 3 notes, emails and cases" in everything_shown(open_client(read, "thar"))
+    assert "no statement passed the checks" in read.info[0].value
+
+
+def test_without_ai_the_page_says_so_and_keeps_the_score(app):
+    sign_in(app, "shah")
+    shown = everything_shown(open_client(app, "deccan"))
+    assert "There is no AI summary in this scan" in shown
+    assert "AI did not read the notes, because no AI service was ready" in shown
+    assert "Score 10 of 100" in shown
+
+
+# --- The quarterly review ---
+
+
+def open_review(app, account_id):
+    app.switch_page(parts.QBR_PAGE)
+    app.query_params["client"] = account_id
+    return app.run()
+
+
+def test_the_client_page_leads_to_the_quarterly_review(app):
+    sign_in(app, "shah")
+    open_client(app, "deccan")
+    assert "client=deccan" in [
+        link.proto.query_string for link in app.get("page_link") if "review" in link.proto.label
+    ]
+
+
+def test_the_review_offers_one_file_for_the_client_and_one_for_us(app):
+    sign_in(app, "shah")
+    open_review(app, "deccan")
+    assert not app.exception
+    assert [tab.label for tab in app.tabs] == ["For the client", "For us only"]
+    assert all(len(tab.get("download_button")) == 1 for tab in app.tabs)
+
+
+def test_the_page_shows_the_same_cells_as_the_files(app):
+    sign_in(app, "shah")
+    open_review(app, "deccan")
+    shown = " ".join(pieces(app))
+    review = qbr.for_us("shah", "deccan")
+    for table in [table for tables in qbr.sheets(review).values() for table in tables]:
+        assert table.title in shown
+        for value in [value for row in table.rows for value in row]:
+            words = value if isinstance(value, str) else None
+            words = words or (parts.long_day(value) if isinstance(value, date) else f"{value:g}")
+            assert words in shown
+
+
+def test_the_part_for_the_client_has_nothing_of_our_own_view(read):
+    sign_in(read, "shah")
+    open_review(read, "deccan")
+    for_client, for_us = (" ".join(pieces(tab)) for tab in read.tabs)
+    for words in ("Danger", "evaluating a second supplier", "Bearing kits annual contract", "Orders fell"):
+        assert words not in for_client
+        assert words in for_us
+
+
+def test_the_review_of_someone_elses_client_does_not_open(app):
+    sign_in(app, "shah")
+    for account_id in ("godavari", "no_such_client", ""):
+        open_review(app, account_id)
+        assert not app.exception
+        assert "not available to you" in app.error[0].value
+        assert "Godavari" not in everything_shown(app)
+        assert not app.get("download_button")
+
+
+def test_a_client_without_orders_or_scan_still_has_a_review(copied_data):
+    orders = (copied_data / "quarter_orders.csv").read_text("utf-8").splitlines(keepends=True)
+    without = [line for line in orders if "narmada" not in line]
+    (copied_data / "quarter_orders.csv").write_text("".join(without), "utf-8")
+    app = sign_in(start(), "shah")
+    open_review(app, "narmada")
+    assert not app.exception
+    assert "No orders yet" in " ".join(pieces(app))
+    assert "Not scored" in " ".join(pieces(app))
+
+
+# --- The alert email and what people did ---
+
+ANSWERS = ["Done", "Later", "The alert is wrong"]
+
+
+def open_alerts(app):
+    app.switch_page(parts.ALERTS_PAGE)
+    return app.run()
+
+
+def links(app):
+    return {link.proto.label: link.proto.query_string for link in app.get("page_link")}
+
+
+def test_the_email_preview_leads_to_exactly_that_client(app):
+    sign_in(app, "shah")
+    open_alerts(app)
+    shown = everything_shown(app)
+    assert not app.exception
+    assert "1 client needs action" in shown and "R. Shah" in shown
+    assert "Deccan Steel Fabricators" in shown and "Orders 42% below own average" in shown
+    assert "nothing is sent" in shown.lower()
+    assert links(app)["Open Deccan Steel Fabricators"] == "client=deccan"
+    assert not any(name in shown for name in SHORT - {"Deccan"})
+
+
+def test_the_email_names_the_rep_when_somebody_else_reads_it(app):
+    sign_in(app, "shah")
+    assert "R. Shah, West-2" not in " ".join(pieces(open_alerts(app)))
+    click(app, "Sign out")
+    sign_in(app, "menon")
+    assert "R. Shah, West-2" in " ".join(pieces(open_alerts(app)))
+
+
+def test_a_later_of_the_manager_leaves_the_email_of_the_rep(app):
+    sign_in(app, "menon")
+    open_client(app, "deccan")
+    click(app, "Later")
+    shown = everything_shown(open_alerts(app))
+    assert "Later, Priya Menon" in shown and "1 client needs action" in shown
+    click(app, "Sign out")
+    sign_in(app, "shah")
+    assert "1 client needs action" in everything_shown(open_alerts(app))
+
+
+def test_who_has_no_client_in_need_gets_no_email(app):
+    sign_in(app, "das")
+    open_alerts(app)
+    assert not app.exception
+    assert "No email" in everything_shown(app)
+
+
+def test_every_page_leads_to_the_email(app):
+    sign_in(app, "shah")
+    for page in (parts.CLIENTS_PAGE, parts.ALERTS_PAGE, parts.NEXT_PAGE):
+        app.switch_page(page)
+        app.run()
+        assert {"Clients", "Alert email", "What's next"} <= links(app).keys()
+
+
+def test_done_is_recorded_and_seen_on_all_pages(app):
+    sign_in(app, "shah")
+    open_client(app, "deccan")
+    app.text_input[0].set_value("Called them, <b>new</b> dates agreed")
+    click(app, "Done")
+    [action] = store.actions("deccan")
+    assert (action.user_id, action.kind) == ("shah", "done")
+    shown = everything_shown(app)
+    assert "Done, R. Shah" in shown and "&lt;b&gt;new" in shown
+    assert app.text_input[0].value == ""
+
+    app.switch_page(parts.CLIENTS_PAGE)
+    assert "Done, R. Shah" in piece_of(app.run(), "Deccan")
+    assert listed(app)[0] == "Deccan"  # an action does not hide a client in danger
+
+    shown = everything_shown(open_alerts(app))
+    assert "No email" in shown and "Done, R. Shah" in shown
+    assert "new" not in shown.split("Done, R. Shah")[1].split("No alert until")[0]  # an email has no notes
+
+
+def test_the_three_answers_are_only_there_when_there_is_something_to_answer(app):
+    sign_in(app, "menon")
+    open_client(app, "deccan")
+    assert [button.label for button in app.button][1:] == ANSWERS
+    open_client(app, "konark")
+    assert [button.label for button in app.button] == ["Sign out"]
+
+
+def test_the_reasons_and_the_words_of_the_client_come_before_the_answers(read):
+    sign_in(read, "shah")
+    open_client(read, "deccan")
+    order = [part.value for part in read.subheader]
+    parts_in_order = ["Why this score", "What the client said", "What was done", "Orders per quarter"]
+    assert [part for part in order if part in parts_in_order] == parts_in_order
+
+
+def test_a_scan_that_ends_during_the_click_and_lost_this_client_is_no_crash(app, monkeypatch):
+    sign_in(app, "shah")
+    open_client(app, "deccan")
+    without = store.latest_scan().model_copy(update={"results": ()})
+    record = access.record_action
+
+    def after_the_scan(*answer):
+        monkeypatch.setattr(store, "latest_scan", lambda: without)
+        record(*answer)
+
+    monkeypatch.setattr(access, "record_action", after_the_scan)
+    click(app, "Done")
+    assert "no result for this client" in app.error[0].value
+    assert store.actions("deccan") == []
+
+
+def test_after_an_answer_the_page_says_how_long_it_is_quiet(app):
+    sign_in(app, "shah")
+    open_client(app, "deccan")
+    shown = everything_shown(app)
+    for days in config.QUIET_DAYS_AFTER.values():
+        assert f"{days} days" in shown
+    assert "only for you" in shown
+
+
+def test_a_user_who_lost_the_client_meanwhile_cannot_answer(app, monkeypatch):
+    sign_in(app, "shah")
+    open_client(app, "deccan")
+    change_account(monkeypatch, "deccan", territory="East-1")
+    click(app, "Done")
+    assert "not available to you" in app.error[0].value
+    assert store.actions("deccan") == []
+
+
+# --- The admin ---
+
+RUN, TRY = "Run the scan now", "Start a test run"
+
+
+def buttons(app):
+    return [button.label for button in app.button]
+
+
+def test_an_admin_starts_on_the_own_page_with_an_own_menu(app):
+    sign_in(app, "admin")
+    assert links(app).keys() == {"Admin", "What's next"}
+    assert buttons(app) == ["Sign out", RUN]
+    shown = everything_shown(app)
+    assert "1 December 2026" in shown and "Clients with a score 6" in shown
+
+
+@pytest.mark.parametrize("user_id", ["shah", "kapoor", "menon"])
+def test_nobody_else_gets_the_admin_page(app, user_id):
+    app.switch_page(parts.ADMIN_PAGE)  # by its address, before the sign-in
+    sign_in(app.run(), user_id)
+    assert not app.exception
+    assert listed(app)  # the own clients instead
+    assert "Admin" not in links(app)
+    assert not {RUN, TRY} & set(buttons(app))
+    assert "Ollama" not in everything_shown(app)
+
+
+@pytest.mark.parametrize("page", [parts.CLIENTS_PAGE, parts.CLIENT_PAGE, parts.QBR_PAGE, parts.ALERTS_PAGE])
+def test_an_admin_cannot_open_a_client_page(app, page):
+    app.switch_page(page)
+    app.query_params["client"] = "deccan"
+    sign_in(app.run(), "admin")
+    assert not app.exception
+    assert RUN in buttons(app)  # the own page instead
+    assert not any(name in everything_shown(app) for name in SHORT)
+
+
+def test_who_is_no_admin_any_more_loses_the_page_at_the_next_click(app, monkeypatch):
+    sign_in(app, "admin")
+    users = store.users()
+    users["admin"] = users["admin"].model_copy(update={"role": "rep"})
+    monkeypatch.setattr(store, "users", lambda: users)
+    monkeypatch.setattr(scan, "run", lambda **_: pytest.fail("The scan ran"))
+    click(app, RUN)
+    assert "Admin" not in links(app)
+    assert RUN not in buttons(app)
+
+
+def test_after_an_admin_the_next_user_starts_on_the_own_clients(app):
+    sign_in(app, "admin")
+    click(app, "Sign out")
+    sign_in(app, "shah")
+    assert listed(app) == ["Deccan", "Narmada"]
+
+
+def test_the_admin_page_says_what_each_provider_did(fake_ai):
+    fake_ai.answer = lambda provider, _: 401 if provider == "Ollama Cloud" else 503
+    scan.run(TODAY)
+    shown = everything_shown(sign_in(start(), "admin"))
+    assert "Ollama Cloud glm-5.4 Ready 2 2 rejected (check key and model)" in shown
+    assert "The last scan needs a look" in shown
+    assert "6 AI steps did not finish, because no AI service gave a usable answer" in shown
+
+
+def test_the_admin_page_says_why_a_provider_is_not_asked(app):
+    shown = everything_shown(sign_in(app, "admin"))
+    assert "Ollama Cloud glm-5.4 No key" in shown
+    assert "because no AI service was ready" in shown
+
+
+def test_a_good_scan_is_called_good(read):
+    shown = everything_shown(sign_in(read, "admin"))
+    assert "The last scan went well" in shown
+    assert "Deccan" not in shown and "supplier" not in shown
+
+
+def test_the_admin_starts_a_scan_and_sees_the_new_result(app, fake_ai):
+    old = store.latest_scan()
+    fake_ai.by_step()
+    sign_in(app, "admin")
+    click(app, RUN)
+    new = store.latest_scan()
+    assert new.started_at > old.started_at and new.calls
+    assert "is saved" in app.success[0].value
+    assert app.title[0].value == "The last scan went well"
+
+
+def test_after_an_outage_the_admin_reads_that_the_better_scan_stays(read, fake_ai):
+    good = store.latest_scan()
+    sign_in(read, "admin")
+    fake_ai.answer = lambda *_: 500
+    click(read, RUN)
+    assert store.latest_scan() == good
+    assert not read.success
+    told = " ".join(warning.value for warning in read.warning)
+    assert "was not saved" in told and "fewer steps" in told
+    assert "no AI service gave a usable answer" in told
+    assert read.title[0].value == "The last scan went well"  # still about the saved one
+
+
+def test_a_test_run_says_before_the_click_that_it_saves_nothing(read, monkeypatch):
+    good = store.latest_scan()
+    for provider in config.PROVIDERS:
+        monkeypatch.delenv(provider.key_name)
+    sign_in(read, "admin")
+    assert buttons(read) == ["Sign out", TRY]
+    assert "saves nothing" in everything_shown(read)
+    click(read, TRY)
+    assert store.latest_scan() == good
+    assert "6 clients" in read.success[0].value and "Nothing was saved" in read.success[0].value
+    assert read.title[0].value == "The last scan went well"  # still about the saved one
+
+
+def test_the_admin_sees_which_client_failed_and_a_scan_that_cannot_be_read(app, monkeypatch):
+    done = store.latest_scan()
+    broken = done.model_copy(update={"errors": (ScanError(account_id="godavari", kind="ValueError"),)})
+    monkeypatch.setattr(store, "latest_scan", lambda: broken)
+    monkeypatch.setattr(store, "scan_days", lambda: [date(2026, 12, 2), TODAY])
+    shown = everything_shown(sign_in(app, "admin"))
+    assert "godavari" in shown and "ValueError" in shown
+    assert "The scan of 2 December 2026 cannot be read" in shown
+    assert "Run the scan again" not in shown  # a scan is saved for the day of the data, not for that day
+
+
+def test_when_todays_scan_cannot_be_read_a_new_one_helps(app):
+    with store._database() as db:
+        db.execute("UPDATE results SET record = 'broken'")
+    shown = everything_shown(sign_in(app, "admin"))
+    assert "The scan of 1 December 2026 cannot be read" in shown and "Run the scan again" in shown
+    click(app, RUN)
+    assert "cannot be read" not in everything_shown(app)
+
+
+def test_a_wrong_source_file_is_named_and_the_old_scan_stays(copied_data):
+    good = scan.run(TODAY)
+    app = sign_in(start(), "admin")
+    (copied_data / "cases.csv").write_text("nonsense", encoding="utf-8")
+    click(app, RUN)
+    assert "cases.csv" in app.error[0].value
+    assert store.latest_scan() == good
+
+
+def test_before_the_first_scan_the_admin_can_start_one():
+    app = sign_in(start(), "admin")
+    assert app.title[0].value == "There is no scan yet"
+    click(app, RUN)
+    assert store.latest_scan().results
+    assert app.title[0].value != "There is no scan yet"
+
+
+# --- What's next ---
+
+
+@pytest.mark.parametrize("user_id", ["shah", "menon", "admin"])
+def test_everybody_can_read_what_is_mocked_and_how_it_grows(app, user_id):
+    sign_in(app, user_id)
+    assert "What's next" in links(app)
+    app.switch_page(parts.NEXT_PAGE)
+    app.run()
+    shown = everything_shown(app)
+    assert not app.exception
+    for words in ("Mocked today", "Microsoft Entra ID", "10 of 120 reps", "120 of 120 reps", "our proposal"):
+        assert words in shown
+    assert not any(name in shown for name in SHORT)
