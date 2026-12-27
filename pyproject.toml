@@ -1,0 +1,94 @@
+[project]
+name = "kestrel-account-health"
+version = "0.1.0"
+description = "Shows a sales rep how healthy each client is, why, and what to do next"
+requires-python = ">=3.13"
+dependencies = [
+    "altair>=6.4.0",
+    "markupsafe>=3.0.4",
+    "openai>=3.76.1",
+    "openpyxl>=3.1.5",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "streamlit>=1.69.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C90", "PLR0913"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-m 'not live'"
+markers = ["live: asks a real AI service. Only a person starts it: pytest -m live"]
+
+[tool.pylint.similarities]
+min-similarity-lines = 6
+ignore-imports = true
+
+# The layout rules of ARCHITECTURE.md.
+[tool.importlinter]
+root_package = "kestrel"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers point down only, and every module has a layer"
+type = "layers"
+containers = ["kestrel"]
+exhaustive = true
+layers = [
+  "ui",
+  "scan",
+  "agents | qbr | alerts",
+  "ai | access | health",
+  "privacy | store",
+  "config",
+  "schema",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only access and scan open the data"
+type = "forbidden"
+source_modules = ["kestrel.*"]
+forbidden_modules = ["kestrel.store"]
+allow_indirect_imports = true
+allowed_imports = ["kestrel.access -> kestrel.store", "kestrel.scan -> kestrel.store"]
+
+[[tool.importlinter.contracts]]
+name = "Only ai.py talks to the network"
+type = "forbidden"
+source_modules = ["kestrel.*"]
+forbidden_modules = ["openai", "httpx", "httpx2", "requests", "urllib", "http", "socket", "smtplib"]
+allow_indirect_imports = true
+allowed_imports = ["kestrel.ai -> openai"]
+
+[[tool.importlinter.contracts]]
+name = "Pages never ask AI, and never clean text themselves"
+type = "forbidden"
+source_modules = ["kestrel.ui"]
+forbidden_modules = ["kestrel.ai", "kestrel.agents", "kestrel.privacy"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The AI steps cannot open the data"
+type = "forbidden"
+source_modules = ["kestrel.agents", "kestrel.ai"]
+forbidden_modules = ["kestrel.store", "kestrel.access"]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.18",
+    "pylint>=4.2.1",
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
+    "ruff>=0.17.8",
+]

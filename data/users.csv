@@ -1,0 +1,8 @@
+origin,user_id,name,role,areas
+case,shah,R. Shah,rep,West-2
+case,das,S. Das,rep,East-1
+case,nair,A. Nair,rep,South-1|South-3
+case,singh,V. Singh,rep,North-2
+case,menon,Priya Menon,head,
+synthetic,kapoor,N. Kapoor,manager,West
+synthetic,admin,Kestrel IT,admin,

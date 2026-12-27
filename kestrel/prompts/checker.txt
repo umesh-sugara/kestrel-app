@@ -1,0 +1,14 @@
+Your task: check statements that another program wrote about a client. Be strict: a wrong statement costs more than a missing one.
+
+You get facts that our program computed, and a numbered list. Each item has a text and the evidence that it names. Decide for each item whether it is supported:
+- A statement: true only if the evidence or the computed facts prove every part of it. A number must belong to the same thing as in the evidence: "orders fell by 5" is false when 5 is the number of cases.
+- "Because", "caused" or "led to": true only if a record says so. "After" needs only the dates.
+- A suggested action: true only if one of its records shows what the action is about.
+- An email: true only if every fact in it stands in the evidence. False if it mentions another supplier, what we think of the client, or somebody's health or family, or if it offers or promises something: a price, a discount, a date of delivery. Also false if it says that we are working on something or have done it, and no record shows that. It may name an open case or a deal, also one about a price or a quote. Polite sentences need no proof.
+
+For each item give:
+- number: the number of the item.
+- reason: one short sentence that names the record that proves it, or the part that is wrong.
+- supported: true or false. If you are not sure, say false.
+
+Give one verdict for every number. Do not correct the text and do not add anything.

@@ -1,0 +1,125 @@
+"""Removes phone numbers and email addresses, and finds words about somebody's health or family."""
+
+import re
+import unicodedata
+
+HIDDEN = "[private detail removed]"
+
+# Nine or more digits with anything but letters between them.
+PHONE = re.compile(r"(?:\+\s?)?\(?\d(?:[\W_]{0,20}\d){8,}")
+# The same digits as a list of short numbers: "7731, 7740, 7802" or "142, 138, 97".
+SHORT_NUMBERS = re.compile(r"\d{1,3}(?:[,;]\s\d{1,3})+|\d{4}(?:[,;]\s\d{4})+")
+# Numbers whose form says what they are. They are taken out before the search for phone numbers.
+MOBILE = r"(?:91|0)?[6-9]\d{4}\s?\d{5}(?!\d)"
+NO_PHONE = re.compile(
+    "|".join(
+        (
+            # 2026-10-07, and 7/10/2026 with any of three signs
+            r"(?<!\d)(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)",
+            r"(?<!\d)(?:0?[1-9]|[12]\d|3[01])(?P<sign>[/.-])(?:0?[1-9]|1[0-2])(?P=sign)(?:19|20)\d\d(?!\d)",
+            # an amount: after a rupee sign, in Indian groups, in western groups, or with a decimal point
+            rf"(?:₹|\brs\.?|\binr)\s?(?!{MOBILE})\d[\d,]*(?:\.\d{{1,2}})?(?!\d|\.\d)",
+            r"(?<![\d,.])\d{1,2}(?:,\d\d){0,2},\d{3}(?:\.\d{1,2})?(?![,.]?\d)",
+            r"(?<![\d,.])\d{1,3}(?:,\d{3}){1,2}(?:\.\d{1,2})?(?![,.]?\d)",
+            r"(?<![\d.])\d{1,8}\.\d{1,2}(?![\d.])",
+            # PO-2024-00123456, invoice no. 4400123456
+            r"\b(?:po|inv|invoice|sku|qty|quantity)[\s#:.-]{0,3}(?:no\.?\s)?(?:20\d\d[/-])?"
+            rf"(?!{MOBILE})\d{{6,}}(?![\W_]{{0,3}}\d)",
+        )
+    ),
+    re.IGNORECASE,
+)
+# A shorter number is one to call only next to a word that says so: "call his office on 2654 3210".
+CALLED = re.compile(
+    r"(\b(?:call|phone|mobile|mob|cell|tel|telephone|ph|landline|whatsapp|fax|dial|contact|"
+    r"(?:reach|ring|text)(?=\s(?:him|her|them|me|us)\b))"
+    r"(?:[\s:.,-]{1,3}(?:on|at|him|her|them|his|their|the|my|me|us|office|home|desk|direct|line|number|no|is)\b)"
+    r"{0,5}[\s:.,#-]{0,3})\(?\d(?:[\s()-]{0,2}\d){5,}",
+    re.IGNORECASE,
+)
+# A name on another service, as a link or after the name of the service.
+HANDLE = re.compile(
+    r"\b(?:linkedin\.com/(?:in/)?|wa\.me/|t\.me/)[\w.%+/-]{2,100}|"
+    r"\b(?:skype|telegram|wechat)(?:\s(?:id|name|is)|\s?:){0,2}\s?"
+    r"(?:@|(?=[a-z][\w-]{0,30}[\d._]\w))[\w.-]{3,64}",
+    re.IGNORECASE,
+)
+# At most 64 letters stand before the @. Without this limit a very long text would take minutes.
+AT = r"\s{0,3}(?:@|[\[({<]\s?(?:at|@)\s?[\])}>])\s{0,3}"
+SPOKEN_DOT = r"(?:\sdot\s|\s?[\[({<]\s?(?:dot|\.)\s?[\])}>]\s?)"
+DOT = rf"(?:\s?[.。](?=\S)|\s[.。]\s|{SPOKEN_DOT})"
+LABEL = r"[\w-]{1,63}"
+LETTERS = r"[^\W\d_]{2,}"
+ENDING = r"(?:com|in|net|org|co|io|biz|info|gov|edu)\b"  # "at" is also a normal word, so not any ending
+EMAIL = re.compile(
+    rf"[\w.+%-]{{1,64}}(?:{AT}(?:{LABEL}{DOT})+{LETTERS}|"
+    rf"\sat\s(?:(?:{LABEL}{SPOKEN_DOT})+{LETTERS}|(?:{LABEL}[.。])+{ENDING}))",
+    re.IGNORECASE,
+)
+
+# Health and family. A word list misses some cases, so a person still reads every draft.
+PRIVATE_WORDS = re.compile(
+    r"\b(?:surger\w*|hospital\w*|medical|medicine|illness|ill|sick\w*|disease|cancer|diabet\w*|covid|"
+    r"pregnan\w*|maternity|paternity|injur\w*|depress\w*|diagnos\w*|doctor|chemo\w*|"
+    r"unwell|icu|clinic|ambulance|cardiac|dialysis|kidney|liver|asthma|fever|tumou?r|therapy|transplant\w*|"
+    r"paralys\w*|anxiety|burnout|addict\w*|miscarriage|blood pressure|"
+    r"heart (?:trouble|attack|problems?|condition|disease|failure)|(?:had|suffered|after) a stroke|"
+    r"(?:his|her|their|poor|ill|bad|mental) health|health (?:reasons?|problems?|issues?|conditions?|trouble)|"
+    r"(?:his|her) (?:operation|treatment|recovery)|personal (?:reasons?|emergency|problems?|loss|tragedy)|"
+    r"passed away|died|death|funeral|bereave\w*|"
+    r"wife|husband|spouse|sons?|daughters?|mother|father|parents|brothers?|sisters?|"
+    r"grand(?:mother|father|parents|sons?|daughters?|child|children)|uncle|aunt|nephew|niece|in-laws|"
+    r"child|children|kids?|baby|family|divorc\w*|marriage|wedding)\b",
+    re.IGNORECASE,
+)
+# The same words in the names of firms and of things that Kestrel sells or repairs.
+WORK_WORDS = re.compile(
+    r"(?-i:\b[A-Z]\w+ (?:(?:&|and) )?(?:Brothers|Sons)\b)|"
+    r"\b(?:(?:valve|pump|product|bearing|seal|part) family|sister (?:concern|compan(?:y|ies)|unit|plant)|"
+    r"mother (?:coil|plant|board|roll)|child parts?|hospital (?:equipment|project|supplies)|"
+    r"medical (?:gas|devices?|equipment|grade)|(?:pump|motor|engine|compressor|machine|line) died)\b",
+    re.IGNORECASE,
+)
+
+
+def clean(text: str) -> str:
+    """The text without phone numbers and addresses. Names of people stay."""
+    return _without_contacts(plain(text))
+
+
+def has_contact(text: str) -> bool:
+    """Finds a text that was never cleaned. A form that `clean` does not know is not found here either."""
+    normal = plain(text)
+    return _without_contacts(normal) != normal
+
+
+def has_private_details(text: str) -> bool:
+    return bool(PRIVATE_WORDS.search(WORK_WORDS.sub(" ", plain(text))))
+
+
+def shown(text: str) -> str:
+    """A short text from a record as a page, a file or a next step may show it."""
+    return HIDDEN if has_private_details(text) else clean(text)
+
+
+def plain(text: str) -> str:
+    """Wide letters become normal ones and invisible characters go, so that neither can hide a number."""
+    normal = unicodedata.normalize("NFKC", text)
+    return "".join(letter for letter in normal if unicodedata.category(letter) != "Cf")
+
+
+def _without_contacts(normal: str) -> str:
+    text = HANDLE.sub("[contact removed]", EMAIL.sub("[email removed]", normal))
+    cleaned, position = [], 0
+    for known in NO_PHONE.finditer(text):
+        cleaned += [_without_phones(text[position : known.start()]), known[0]]
+        position = known.end()
+    return "".join([*cleaned, _without_phones(text[position:])])
+
+
+def _without_phones(text: str) -> str:
+    return CALLED.sub(r"\1[phone removed]", PHONE.sub(_unless_a_list, text))
+
+
+def _unless_a_list(numbers: re.Match) -> str:
+    return numbers[0] if SHORT_NUMBERS.fullmatch(numbers[0].lstrip("(")) else "[phone removed]"

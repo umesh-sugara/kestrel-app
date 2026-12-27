@@ -1,0 +1,6 @@
+origin,opportunity_id,account_id,name,stage,value_lakh,close_on
+case,opp_deccan,deccan,Bearing kits annual contract,Negotiation,60,2026-09-30
+case,opp_konark,konark,Valve line expansion,Proposal,15,2027-01-15
+case,opp_godavari,godavari,Conveyor spares renewal,Qualification,20,2026-10-31
+case,opp_thar,thar,Kiln maintenance parts,Commit,40,2026-11-30
+case,opp_malabar,malabar,Hygienic fittings,Proposal,8,2026-12-20

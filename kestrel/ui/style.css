@@ -1,0 +1,471 @@
+/* The look of the HTML that our pages make. Health colors arrive as --health from parts.py.
+   Quiet text and lines are made from the text color, so the theme in .streamlit/config.toml decides them. */
+
+/* Our own line on top replaces the empty bar of Streamlit, which would cover it. */
+
+.stAppHeader {
+  display: none;
+}
+
+.stMainBlockContainer {
+  max-width: 1240px;
+  padding-top: 1.25rem;
+  padding-bottom: 3rem;
+}
+
+.st-key-frame {
+  border-bottom: 2px solid currentColor;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.k-brand {
+  font-family: Bahnschrift, "DIN Alternate", sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.st-key-frame p {
+  margin: 0;
+}
+
+.stMainBlockContainer h1 {
+  padding: 0 0 0.35rem;
+}
+
+.k-quiet {
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+.k-end {
+  text-align: right;
+}
+
+.k-panel {
+  container-type: inline-size;
+}
+
+.k-panel p,
+.k-panel ul,
+.k-panel h3 {
+  margin: 0;
+  padding: 0;
+}
+
+/* A health plate, like a safety sign on a machine: the color and always the word. */
+
+.k-plate {
+  align-items: baseline;
+  background: var(--health);
+  color: var(--on-health);
+  display: flex;
+  font-family: Bahnschrift, "DIN Alternate", sans-serif;
+  font-weight: 600;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.4rem 1rem;
+}
+
+.k-plate strong {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.k-chip {
+  background: var(--health);
+  border-radius: 3px;
+  color: var(--on-health);
+  display: inline-block;
+  font-family: Bahnschrift, "DIN Alternate", sans-serif;
+  font-size: 0.875rem;
+  padding: 0.1rem 0.5rem;
+  white-space: nowrap;
+}
+
+/* All orders as one bar, cut by health. The text under it is also the key to the colors. */
+
+.k-share {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+}
+
+.k-share span {
+  background: var(--health);
+  min-width: 6px;
+}
+
+.k-share span:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.k-share span:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.k-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
+  margin-top: 0.5rem !important;
+}
+
+.k-key li {
+  align-items: baseline;
+  display: flex;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+}
+
+.k-dot {
+  background: var(--health);
+  border-radius: 2px;
+  display: inline-block;
+  height: 0.7rem;
+  width: 0.7rem;
+}
+
+/* A card: the plate on top, then the story of one client. */
+
+[class*="st-key-card_"] {
+  background: #fff;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 4px;
+  gap: 0;
+  overflow: hidden;
+  padding-bottom: 1rem;
+}
+
+[class*="st-key-card_"] .stPageLink {
+  padding: 0.75rem 1rem 0;
+}
+
+.k-story {
+  display: grid;
+  gap: 0.9rem 1.5rem;
+  padding: 0.9rem 1rem 0;
+}
+
+.k-story h3 {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+@container (min-width: 520px) {
+  .k-story {
+    grid-template-columns: minmax(200px, 2fr) 3fr;
+  }
+
+  .k-story > .k-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.k-reasons li {
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 2.25rem 1fr;
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem 0;
+}
+
+.k-reasons li:first-child {
+  border-top: 0;
+}
+
+.k-reasons b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.k-next {
+  background: color-mix(in srgb, var(--health) 11%, transparent);
+  border-radius: 3px;
+  padding: 0.6rem 0.75rem !important;
+}
+
+/* The last quarters as columns, with the client's own average as a dashed line. */
+
+.k-columns {
+  align-items: end;
+  display: grid;
+  gap: 0 6px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 76px;
+  position: relative;
+}
+
+.k-columns span {
+  background: #b9c4cd;
+  border-radius: 3px 3px 0 0;
+  min-height: 2px;
+}
+
+.k-columns span:last-of-type {
+  background: var(--health);
+}
+
+.k-columns i {
+  border-top: 1.5px dashed currentColor;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.k-values {
+  display: grid;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  gap: 0 6px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  text-align: center;
+}
+
+.k-records li {
+  grid-template-columns: 3.5rem 1fr;
+}
+
+.k-records b {
+  text-align: left;
+}
+
+.k-facts {
+  margin-top: 0.75rem !important;
+}
+
+/* Words of the client. The line on the left marks them as a quote. */
+
+.k-quote {
+  border-left: 3px solid var(--health, currentColor);
+  padding-left: 0.75rem !important;
+}
+
+.k-quotes {
+  display: grid;
+  gap: 1rem;
+}
+
+.k-letter {
+  margin-top: 0.75rem !important;
+  max-width: 70ch;
+  white-space: pre-line;
+}
+
+/* The summary: what it is about on the left, the points on the right. */
+
+.k-brief section {
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  display: grid;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
+}
+
+.k-brief h3 {
+  font-size: 1.0625rem;
+}
+
+.k-brief ul {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.k-brief li {
+  list-style: none;
+  margin: 0;
+}
+
+.k-brief summary {
+  cursor: pointer;
+}
+
+@container (min-width: 620px) {
+  .k-brief section {
+    grid-template-columns: 8.5rem 1fr;
+  }
+}
+
+/* One client per line, for everybody who does not need action now. */
+
+[class*="st-key-row_"] {
+  background: #fff;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 4px;
+  padding: 0.65rem 1rem;
+}
+
+.k-row {
+  align-items: center;
+  display: grid;
+  gap: 0.35rem 1.25rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+.k-row h3 {
+  font-size: 1.0625rem;
+}
+
+.k-row .k-columns {
+  gap: 0 3px;
+  height: 34px;
+  max-width: 7rem;
+}
+
+.k-row > .k-wide {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 680px) {
+  .k-row {
+    grid-template-columns: 8.25rem 1fr 4rem 9.5rem;
+  }
+}
+
+@container (min-width: 900px) {
+  .k-row {
+    grid-template-columns: 8.25rem 12.5rem 4rem 9.5rem 1fr;
+  }
+
+  .k-row > .k-wide {
+    grid-column: auto;
+  }
+}
+
+/* The three parts of a score, each as a filled track. */
+
+.k-parts {
+  display: grid;
+  gap: 1rem;
+}
+
+.k-parts div {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+}
+
+.k-track {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 4px;
+  height: 10px;
+  margin: 0.3rem 0 !important;
+  overflow: hidden;
+}
+
+.k-track span {
+  background: var(--health);
+  display: block;
+  height: 100%;
+}
+
+.stPageLink a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The quarterly review: a white sheet of paper, with the tables of the Excel file. */
+
+[class*="st-key-paper_"] {
+  background: #fff;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  gap: 2rem;
+  padding: clamp(1rem, 4vw, 2.5rem);
+}
+
+.k-sheet {
+  overflow-x: auto;
+}
+
+.k-sheet table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.k-sheet caption {
+  caption-side: top;
+  font-family: Bahnschrift, "DIN Alternate", sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  padding-bottom: 0.5rem;
+  text-align: left;
+}
+
+.k-sheet th,
+.k-sheet td {
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding: 0.45rem 1.25rem 0.45rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.k-sheet th {
+  border-bottom: 2px solid currentColor;
+}
+
+.k-sheet .k-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.k-sheet .k-number:last-child {
+  padding-right: 0;
+}
+
+/* The alert email, and what people did about a client. */
+
+.k-alert {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.k-alert h3 {
+  font-size: 1.25rem;
+}
+
+.k-lines li {
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0;
+}
+
+/* A phone: title and "Sign out" on one line, the name below the title, then the menu. */
+@media (max-width: 640px) {
+  .stMainBlockContainer h1 {
+    font-size: 1.75rem;
+  }
+
+  .st-key-frame {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 0.75rem;
+  }
+
+  .st-key-frame > * {
+    grid-column: 1;
+    width: auto;
+  }
+
+  .st-key-frame > .st-key-sign_out {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .st-key-frame > :has(.st-key-menu) {
+    grid-column: 1 / 3;
+    grid-row: 3;
+    margin-top: 0.5rem;
+  }
+
+  .k-end {
+    text-align: left;
+  }
+}

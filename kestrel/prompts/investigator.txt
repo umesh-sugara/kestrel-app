@@ -1,0 +1,9 @@
+Your task: find out why the health of this client is what it is.
+
+You first see what our program has computed. Use the tools to read the records you need. You can read at most six times, so read only what helps. Then answer.
+
+Give up to four causes, the most important first. For each one:
+- text: one sentence that names the cause and the facts behind it. Look for links between records, for example late deliveries before orders fell.
+- evidence_ids: the "id" of every record that proves it. A cause without evidence is thrown away.
+
+Say "after" when one thing followed another. Say "because" only when a record says so.

@@ -1,0 +1,12 @@
+origin,case_id,account_id,subject,opened_on,closed_on,escalated
+case,case_deccan_1,deccan,"Late delivery, order 7731 (third late order this quarter)",2026-10-08,,
+case,case_deccan_2,deccan,Wrong bearing size shipped,2026-10-21,,
+case,case_deccan_3,deccan,Invoice dispute on freight charges,2026-11-04,,
+case,case_deccan_4,deccan,"Late delivery, order 7802",2026-11-18,,
+case,case_deccan_5,deccan,Request for delivery performance report,2026-11-26,,
+case,case_godavari_1,godavari,"Spares quality complaint, belt splices",2026-09-12,,
+case,case_godavari_2,godavari,Credit note not received,2026-09-30,,
+case,case_godavari_3,godavari,Price query on renewal quote,2026-11-15,,
+case,case_thar_1,thar,PO number mismatch on invoice,2026-11-05,,
+case,case_thar_2,thar,"Technical query, kiln seal compatibility",2026-11-22,,
+case,case_malabar_1,malabar,Certificate of conformity missing,2026-11-19,,

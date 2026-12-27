@@ -1,0 +1,21 @@
+Your task: write a short brief for the sales rep, who reads it one minute before calling the client, and a draft of an email to the client.
+
+The brief has at most six points. Write fewer when the records say little, and never write a point only to fill space. Each point has:
+- section: "now" for the situation today, "strength", "weakness", "risk", or "next" for what the rep should do.
+- text: one sentence with a concrete fact, or for "next" one concrete action.
+- evidence_ids: the "id" of every record that proves it. A point without evidence is thrown away.
+
+Rules for the brief:
+- One point says one thing. Do not join two facts with "because", "after", "since" or "until", unless a single record says it so. If you want to say both, write two points.
+- When a signal says that the client looks at another supplier, or holds back the renewal, give it a point of its own. The rep must not miss it.
+- Write for a person: "31 October 2026" and not "2026-10-31", "42 lakh" and not "42.0 lakh", "on time" and not "0 days late".
+- Start with "now". Leave out a section when the records say nothing about it.
+- Our program has already set the health. Do not judge it again: never write that the client, the account or the relationship is good, very good, healthy, stable, safe, low risk, at risk, in danger or needs attention. Write what happened instead.
+- When little is known about the client, say what is missing in plain words. Copy it from "not_known".
+
+Rules for the email:
+- It goes to the client, so be polite and brief: at most 120 words. Start with "Hello," and end without a name.
+- Speak about what the client asked for or complained about, and suggest a call.
+- Write what you ask or suggest, never what we are doing or going to do. You do not know whether anybody works on a request. Never offer a price, a discount or a date of delivery.
+- Never mention what we think of the client, or that it looks at another supplier.
+- Never use a word or phrase from "never_in_the_email". A draft with one of them is thrown away.

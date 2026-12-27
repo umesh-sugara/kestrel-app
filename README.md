@@ -1,0 +1,29 @@
+# Kestrel account health
+
+Shows a sales rep how healthy each client is, why, and what to do next.
+
+Kestrel Industrial Supplies, its people and its clients are fictional. This is a proof of concept, not a product.
+
+## What is real and what is mocked
+
+| Part | In this demo |
+|---|---|
+| Score and health of a client | Real. Code calculates them from the records, never AI |
+| Summary, evidence and email draft | Written by AI during a scan, then checked by code and by a second AI step. The app shows the saved scan |
+| Who may see which client | Real rule: a rep sees only their own clients, a manager only their region |
+| Data | Mocked: fictional records in `data/`, not Salesforce. Rows marked `synthetic` were added for the demo |
+| Sign-in | Mocked: pick a demo user. The real product would use Microsoft Entra ID |
+| Alerts and emails | Mocked: a preview, nothing is sent |
+
+The phone number in one call note is a dummy.
+
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.13 if it is missing.
+
+```
+uv sync --no-dev
+uv run --no-dev streamlit run app.py
+```
+
+Then open http://localhost:8501 and pick a demo user. No AI key is needed.
