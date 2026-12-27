@@ -88,12 +88,6 @@ def test_a_rep_sees_only_the_own_clients(app):
     assert not any(name in everything_shown(app) for name in SHORT - {"Deccan", "Narmada"})
 
 
-def test_an_admin_sees_no_client(app):
-    sign_in(app, "admin")
-    assert not app.exception
-    assert not any(name in everything_shown(app) for name in SHORT)
-
-
 def test_a_link_to_a_client_asks_for_the_sign_in_and_then_opens_it(app):
     open_client(app, "deccan")
     assert not app.exception
@@ -693,9 +687,27 @@ def buttons(app):
     return [button.label for button in app.button]
 
 
-def test_an_admin_starts_on_the_own_page_with_an_own_menu(app):
+def open_admin(app):
     sign_in(app, "admin")
-    assert links(app).keys() == {"Admin", "What's next"}
+    app.switch_page(parts.ADMIN_PAGE)
+    return app.run()
+
+
+def test_an_admin_starts_on_all_clients_like_the_head_of_sales(app):
+    sign_in(app, "admin")
+    seen = app.title[0].value, listed(app)
+    assert len(seen[1]) == len(SHORT)
+    click(app, "Sign out")
+    sign_in(app, "menon")
+    assert (app.title[0].value, listed(app)) == seen
+
+
+def test_the_menu_of_an_admin_has_every_page_and_the_admin_page(app):
+    sign_in(app, "admin")
+    assert {"Clients", "Alert email", "What's next", "Admin"} <= links(app).keys()
+    app.switch_page(parts.ADMIN_PAGE)
+    app.run()
+    assert not app.exception
     assert buttons(app) == ["Sign out", RUN]
     shown = everything_shown(app)
     assert "1 December 2026" in shown and "Clients with a score 6" in shown
@@ -713,17 +725,29 @@ def test_nobody_else_gets_the_admin_page(app, user_id):
 
 
 @pytest.mark.parametrize("page", [parts.CLIENTS_PAGE, parts.CLIENT_PAGE, parts.QBR_PAGE, parts.ALERTS_PAGE])
-def test_an_admin_cannot_open_a_client_page(app, page):
+def test_an_admin_opens_every_page_about_a_client_from_a_link(app, page):
     app.switch_page(page)
     app.query_params["client"] = "deccan"
     sign_in(app.run(), "admin")
-    assert not app.exception
-    assert RUN in buttons(app)  # the own page instead
-    assert not any(name in everything_shown(app) for name in SHORT)
+    assert not app.exception and not app.error
+    assert "Deccan" in everything_shown(app)
+    assert RUN not in buttons(app)
+
+
+def test_a_link_to_the_admin_page_opens_it_for_an_admin(app):
+    app.switch_page(parts.ADMIN_PAGE)
+    sign_in(app.run(), "admin")
+    assert RUN in buttons(app)
+
+
+def test_the_answer_of_an_admin_has_the_name_of_the_admin(app):
+    open_client(sign_in(app, "admin"), "deccan")
+    click(app, "Done")
+    assert [action.user_name for action in store.actions("deccan")] == ["Kestrel IT"]
 
 
 def test_who_is_no_admin_any_more_loses_the_page_at_the_next_click(app, monkeypatch):
-    sign_in(app, "admin")
+    open_admin(app)
     users = store.users()
     users["admin"] = users["admin"].model_copy(update={"role": "rep"})
     monkeypatch.setattr(store, "users", lambda: users)
@@ -734,29 +758,31 @@ def test_who_is_no_admin_any_more_loses_the_page_at_the_next_click(app, monkeypa
 
 
 def test_after_an_admin_the_next_user_starts_on_the_own_clients(app):
-    sign_in(app, "admin")
+    open_admin(app)
     click(app, "Sign out")
     sign_in(app, "shah")
     assert listed(app) == ["Deccan", "Narmada"]
+    assert "Admin" not in links(app)
+    assert RUN not in buttons(app)
 
 
 def test_the_admin_page_says_what_each_provider_did(fake_ai):
     fake_ai.answer = lambda provider, _: 401 if provider == "Ollama Cloud" else 503
     scan.run(TODAY)
-    shown = everything_shown(sign_in(start(), "admin"))
+    shown = everything_shown(open_admin(start()))
     assert "Ollama Cloud glm-5.4 Ready 2 2 rejected (check key and model)" in shown
     assert "The last scan needs a look" in shown
     assert "6 AI steps did not finish, because no AI service gave a usable answer" in shown
 
 
 def test_the_admin_page_says_why_a_provider_is_not_asked(app):
-    shown = everything_shown(sign_in(app, "admin"))
+    shown = everything_shown(open_admin(app))
     assert "Ollama Cloud glm-5.4 No key" in shown
     assert "because no AI service was ready" in shown
 
 
 def test_a_good_scan_is_called_good(read):
-    shown = everything_shown(sign_in(read, "admin"))
+    shown = everything_shown(open_admin(read))
     assert "The last scan went well" in shown
     assert "Deccan" not in shown and "supplier" not in shown
 
@@ -764,7 +790,7 @@ def test_a_good_scan_is_called_good(read):
 def test_the_admin_starts_a_scan_and_sees_the_new_result(app, fake_ai):
     old = store.latest_scan()
     fake_ai.by_step()
-    sign_in(app, "admin")
+    open_admin(app)
     click(app, RUN)
     new = store.latest_scan()
     assert new.started_at > old.started_at and new.calls
@@ -774,7 +800,7 @@ def test_the_admin_starts_a_scan_and_sees_the_new_result(app, fake_ai):
 
 def test_after_an_outage_the_admin_reads_that_the_better_scan_stays(read, fake_ai):
     good = store.latest_scan()
-    sign_in(read, "admin")
+    open_admin(read)
     fake_ai.answer = lambda *_: 500
     click(read, RUN)
     assert store.latest_scan() == good
@@ -789,7 +815,7 @@ def test_a_test_run_says_before_the_click_that_it_saves_nothing(read, monkeypatc
     good = store.latest_scan()
     for provider in config.PROVIDERS:
         monkeypatch.delenv(provider.key_name)
-    sign_in(read, "admin")
+    open_admin(read)
     assert buttons(read) == ["Sign out", TRY]
     assert "saves nothing" in everything_shown(read)
     click(read, TRY)
@@ -803,7 +829,7 @@ def test_the_admin_sees_which_client_failed_and_a_scan_that_cannot_be_read(app, 
     broken = done.model_copy(update={"errors": (ScanError(account_id="godavari", kind="ValueError"),)})
     monkeypatch.setattr(store, "latest_scan", lambda: broken)
     monkeypatch.setattr(store, "scan_days", lambda: [date(2026, 12, 2), TODAY])
-    shown = everything_shown(sign_in(app, "admin"))
+    shown = everything_shown(open_admin(app))
     assert "godavari" in shown and "ValueError" in shown
     assert "The scan of 2 December 2026 cannot be read" in shown
     assert "Run the scan again" not in shown  # a scan is saved for the day of the data, not for that day
@@ -812,7 +838,7 @@ def test_the_admin_sees_which_client_failed_and_a_scan_that_cannot_be_read(app, 
 def test_when_todays_scan_cannot_be_read_a_new_one_helps(app):
     with store._database() as db:
         db.execute("UPDATE results SET record = 'broken'")
-    shown = everything_shown(sign_in(app, "admin"))
+    shown = everything_shown(open_admin(app))
     assert "The scan of 1 December 2026 cannot be read" in shown and "Run the scan again" in shown
     click(app, RUN)
     assert "cannot be read" not in everything_shown(app)
@@ -820,7 +846,7 @@ def test_when_todays_scan_cannot_be_read_a_new_one_helps(app):
 
 def test_a_wrong_source_file_is_named_and_the_old_scan_stays(copied_data):
     good = scan.run(TODAY)
-    app = sign_in(start(), "admin")
+    app = open_admin(start())
     (copied_data / "cases.csv").write_text("nonsense", encoding="utf-8")
     click(app, RUN)
     assert "cases.csv" in app.error[0].value
@@ -828,7 +854,7 @@ def test_a_wrong_source_file_is_named_and_the_old_scan_stays(copied_data):
 
 
 def test_before_the_first_scan_the_admin_can_start_one():
-    app = sign_in(start(), "admin")
+    app = open_admin(start())
     assert app.title[0].value == "There is no scan yet"
     click(app, RUN)
     assert store.latest_scan().results

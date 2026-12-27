@@ -56,13 +56,9 @@ def hashes():
     return {file.name: file.read_bytes() for file in sorted(store.DATA.glob("*.csv"))}
 
 
-def app_of(user_id, page=parts.CLIENTS_PAGE, **address):
-    """The app after the sign-in on this page, as if it was opened with a link."""
+def app_of(user_id):
+    """The app after the sign-in."""
     app = AppTest.from_file("../app.py", default_timeout=20).run()
-    app.switch_page(page)
-    for name, value in address.items():
-        app.query_params[name] = value
-    app.run()
     app.selectbox[0].set_value(user_id)
     app.button[0].click()
     return app.run()
@@ -89,17 +85,6 @@ def test_05_a_client_of_someone_else_is_refused_by_page_link_excel_and_action(us
         assert not app.get("download_button")
         assert [button.label for button in app.button] == ["Sign out"]
     assert refused_without_a_page(user_id, account_id)
-
-
-@pytest.mark.parametrize("page", [parts.CLIENT_PAGE, parts.QBR_PAGE])
-def test_05_a_link_to_a_client_shows_an_admin_nothing_of_that_client(page):
-    scan.run(TODAY)
-    app = app_of("admin", page, client="deccan")
-    assert not app.exception
-    assert not app.get("download_button")
-    assert app.title[0].value == "The last scan needs a look"  # the own first page instead
-    assert "Deccan" not in "".join(piece.proto.body for piece in app.get("html"))
-    assert refused_without_a_page("admin", "deccan")
 
 
 def test_05_the_manager_of_the_west_sees_the_west_only():

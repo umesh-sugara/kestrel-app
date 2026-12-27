@@ -180,9 +180,14 @@ def test_the_internal_file_works_for_a_client_that_was_not_scored(scanned):
 
 @pytest.mark.parametrize("make", [qbr.for_client, qbr.for_us])
 def test_nobody_gets_the_file_of_a_client_they_may_not_see(make):
-    for user_id, account_id in (("shah", "godavari"), ("kapoor", "godavari"), ("admin", "deccan")):
+    for user_id, account_id in (("shah", "godavari"), ("kapoor", "godavari"), ("nair", "deccan")):
         with pytest.raises(access.AccessDenied):
             make(user_id, account_id)
+
+
+@pytest.mark.parametrize("make", [qbr.for_client, qbr.for_us])
+def test_an_admin_gets_the_same_files_as_the_rep(make):
+    assert cells(make("admin", "deccan")) == cells(make("shah", "deccan"))
 
 
 # --- The file itself ---

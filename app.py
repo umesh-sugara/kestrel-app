@@ -9,18 +9,18 @@ st.set_page_config(page_title="Kestrel account health", layout="wide")
 st.set_option("client.showErrorDetails", "none")
 
 user = parts.signed_in_user()
-is_admin = parts.is_admin(user)
-admin_pages = [st.Page(parts.ADMIN_PAGE, title="Admin", default=is_admin)]
-client_pages = [
-    st.Page(parts.CLIENTS_PAGE, title="Clients", default=not is_admin),
+pages = [
+    st.Page(parts.CLIENTS_PAGE, title="Clients", default=True),
     st.Page(parts.CLIENT_PAGE, title="Client", visibility="hidden"),
     st.Page(parts.QBR_PAGE, title="Quarterly review", visibility="hidden"),
     st.Page(parts.ALERTS_PAGE, title="Alert email"),
+    st.Page(parts.NEXT_PAGE, title="What's next"),
 ]
-# Before the sign-in every page is known, so that a link stays open. After it, a page of the other
-# kind of user does not exist, and the own first page opens instead.
-own_pages = admin_pages if is_admin else client_pages if user else client_pages + admin_pages
-page = st.navigation([*own_pages, st.Page(parts.NEXT_PAGE, title="What's next")], position="hidden")
+# Before the sign-in the Admin page is known too, so that a link to it stays open. After it, that page
+# does not exist for anybody but an admin, and the list of clients opens instead.
+if not user or parts.is_admin(user):
+    pages.append(st.Page(parts.ADMIN_PAGE, title="Admin"))
+page = st.navigation(pages, position="hidden")
 if user:
     parts.show_frame(user)
     page.run()

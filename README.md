@@ -10,7 +10,7 @@ Kestrel Industrial Supplies, its people and its clients are fictional. This is a
 |---|---|
 | Score and health of a client | Real. Code calculates them from the records, never AI |
 | Summary, evidence and email draft | Written by AI during a scan, then checked by code and by a second AI step. The app shows the saved scan |
-| Who may see which client | Real rule: a rep sees only their own clients, a manager only their region |
+| Who may see which client | Real rule: a rep sees only their own clients, a manager only their region. The head of sales and the admin see all |
 | Data | Mocked: fictional records in `data/`, not Salesforce. Rows marked `synthetic` were added for the demo |
 | Sign-in | Mocked: pick a demo user. The real product would use Microsoft Entra ID |
 | Alerts and emails | Mocked: a preview, nothing is sent |

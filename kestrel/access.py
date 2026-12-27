@@ -99,7 +99,7 @@ def unreadable_scans(user_id: str) -> list[date]:
 
 
 def report(scan: ScanRun) -> ScanReport:
-    """Counts only, so that whoever runs the system does not read about clients."""
+    """Counts only. What is known about a client stays on the pages of that client."""
     steps = Counter(state for result in scan.results for state in result.steps.values())
     names = dict.fromkeys(call.provider for call in scan.calls)
     return ScanReport(
@@ -143,13 +143,13 @@ def _checked(viewer: User, account_id: str) -> Account:
 def _may_see(viewer: User, account: Account) -> bool:
     """The place decides, not the owner. So a client stays visible when its owner changes or leaves."""
     match viewer.role:
-        case Role.HEAD:
+        case Role.HEAD | Role.ADMIN:
             return True
         case Role.MANAGER:
             return account.region in viewer.areas
         case Role.REP:
             return account.territory in viewer.areas
-        case _:  # an admin runs the system and has no need to read about clients
+        case _:  # a role that is added later sees nothing until it has a line here
             return False
 
 

@@ -58,7 +58,12 @@ URGENCY = (Band.DANGER, Band.ATTENTION, None, Band.NOT_ENOUGH_DATA, Band.GOOD, B
 NEEDS_ACTION = (Band.DANGER, Band.ATTENTION)
 
 # Who gets an alert about which health. Whoever is not here gets none.
-ALERTS_FOR = {Role.REP: NEEDS_ACTION, Role.MANAGER: (Band.DANGER,), Role.HEAD: (Band.DANGER,)}
+ALERTS_FOR = {
+    Role.REP: NEEDS_ACTION,
+    Role.MANAGER: (Band.DANGER,),
+    Role.HEAD: (Band.DANGER,),
+    Role.ADMIN: (Band.DANGER,),
+}
 
 # After these actions there is no alert about that client for so many days, unless its health gets worse.
 QUIET_DAYS_AFTER = {ActionKind.DONE: 14, ActionKind.LATER: 7, ActionKind.WRONG: 30}

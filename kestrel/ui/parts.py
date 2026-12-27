@@ -21,7 +21,7 @@ CLIENTS_PAGE, CLIENT_PAGE = "kestrel/ui/clients.py", "kestrel/ui/client.py"
 QBR_PAGE, ALERTS_PAGE = "kestrel/ui/qbr.py", "kestrel/ui/alerts.py"
 ADMIN_PAGE, NEXT_PAGE = "kestrel/ui/admin.py", "kestrel/ui/whats_next.py"
 MENU = {CLIENTS_PAGE: "Clients", ALERTS_PAGE: "Alert email", NEXT_PAGE: "What's next"}
-ADMIN_MENU = {ADMIN_PAGE: "Admin", NEXT_PAGE: "What's next"}
+ADMIN_MENU = MENU | {ADMIN_PAGE: "Admin"}
 FILTERS = ("health", "owner")
 
 LIGHT_COLORS = (Band.ATTENTION, Band.GOOD)  # dark text is readable on these, white text is not
@@ -35,8 +35,8 @@ def signed_in_user() -> User | None:
         return None
 
 
-def is_admin(user: User | None) -> bool:
-    return user is not None and user.role is Role.ADMIN
+def is_admin(user: User) -> bool:
+    return user.role is Role.ADMIN
 
 
 def open_or_refuse[Opened](open_it: Callable[[str, str], Opened]) -> Opened | None:

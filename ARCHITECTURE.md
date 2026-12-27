@@ -34,7 +34,7 @@ Every source record has its own ID. Every signal and every sentence from AI carr
 
 | Path | The one place for |
 |---|---|
-| `app.py` | Starting the app: login, then page navigation. Admins and all others have different pages |
+| `app.py` | Starting the app: login, then page navigation. An admin has one more page than all others |
 | `kestrel/schema.py` | The shape of every record, including what each AI step must return |
 | `kestrel/config.py` | Every number and name we may change: points, band limits, serious signals, which role is alerted for which band, quiet days, AI providers in order with their models, call limits, days allowed |
 | `kestrel/store.py` | Reading the source files, and all SQL. The only three writers: a load of the source files, a scan result and an alert action, all into `saved/kestrel.db`. Tables are made from `schema.py`, and the database itself refuses to change or delete an alert action. Real Salesforce and quoting data would change the inside of this module only |
@@ -113,7 +113,7 @@ These rules are about direct imports, except the `agents` and `ai` rule, which a
 - The state of each of the four AI steps is saved per client: ran, not ready (no provider is set up), failed, limit, blocked (private text was left in it) or skipped. If Signal did not finish, the later steps are skipped. A brief is saved only if all four finished.
 - Every text written by AI passes the word list for private details before it is saved.
 - `ClientView` has no field for the full note, only the cleaned quote. `QbrCustomer` has no field for score, band or signals, and all its text comes from code, not from AI.
-- An admin sees how the system runs, not how clients are: `ScanReport` has counts only, and the ID of a client whose scan failed.
+- An admin sees every client, like the head of sales, and how the system runs. The two stay apart: `ScanReport` has counts only, and the ID of a client whose scan failed.
 - A scan in which AI finished fewer steps never replaces the saved scan of the same day, whether the nightly command or an admin started it. If AI has read the saved scan and no provider is ready now, the button makes a test run that saves nothing, and the page says so before the click.
 - If the newest scan cannot be read, the pages show the one before it and the Admin page says so.
 - If every provider fails for a client, the score is still saved and the page says that AI is not available.

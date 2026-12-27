@@ -47,7 +47,7 @@ def clients(entries):
         ("singh", []),
         ("kapoor", ["deccan"]),
         ("menon", ["deccan", "godavari"]),
-        ("admin", []),
+        ("admin", ["deccan", "godavari"]),
     ],
 )
 def test_everybody_gets_only_the_own_clients_that_need_action(scanned, user_id, about):
@@ -57,14 +57,15 @@ def test_everybody_gets_only_the_own_clients_that_need_action(scanned, user_id, 
     assert email.to == access.user(user_id).name
 
 
-def test_a_manager_hears_about_danger_only(scanned):
+def test_everybody_but_a_rep_hears_about_danger_only(scanned):
     softer = [
         result.model_copy(update={"score": result.score.model_copy(update={"band": Band.ATTENTION})})
         for result in scanned.results
     ]
     store.save_scan(scanned.model_copy(update={"results": softer}))
     assert sorted(clients(alerts.email_for("shah").alerts)) == ["deccan", "narmada"]
-    assert alerts.email_for("kapoor").alerts == alerts.email_for("menon").alerts == ()
+    for user_id in ("kapoor", "menon", "admin"):
+        assert alerts.email_for(user_id).alerts == ()
 
 
 def test_the_most_urgent_client_comes_first(scanned):

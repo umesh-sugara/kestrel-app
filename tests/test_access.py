@@ -17,7 +17,7 @@ SEES = {
     "singh": {"thar"},
     "kapoor": {"deccan", "narmada"},  # manager of the West
     "menon": ALL,
-    "admin": set(),
+    "admin": ALL,
 }
 
 
