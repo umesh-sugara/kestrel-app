@@ -406,3 +406,83 @@ def test_the_state_of_the_providers_never_has_a_key(fake_ai, monkeypatch):
         "Gemini": ProviderState.NO_KEY,
     }
     assert "secret-key" not in str(states)
+
+
+# --- One client while somebody looks on ---
+
+
+def last(tried):
+    *_, stand = scan.way(tried.assistant, tried.data, tried.as_of)
+    return stand.result
+
+
+def test_a_try_out_gives_the_same_result_as_the_nightly_scan_and_saves_nothing(fake_ai):
+    fake_ai.by_step(signal=found, writer=brief)
+    scan.run(TODAY)
+    before = store.latest_scan()
+    tried = scan.try_out("shah", "deccan")
+    assert tried.is_live
+    result = last(tried)
+    assert result == next(one for one in before.results if one.account_id == "deccan")
+    assert result.brief and len(result.signals) == 3
+    assert store.latest_scan() == before
+
+
+def test_without_an_ai_service_a_try_out_runs_all_checks_on_the_saved_answers(fake_ai, monkeypatch):
+    fake_ai.by_step(signal=found, writer=brief)
+    scan.run(TODAY)
+    asked = len(fake_ai.asked)
+    monkeypatch.setattr(config, "PROVIDERS", [])
+    tried = scan.try_out("shah", "deccan")
+    assert not tried.is_live
+    assert last(tried) == next(one for one in store.latest_scan().results if one.account_id == "deccan")
+    assert len(fake_ai.asked) == asked
+
+
+def test_a_saved_answer_that_the_records_do_not_support_is_dropped_again(committed_scan, monkeypatch):
+    saved = store.latest_scan()
+    deccan = next(one for one in saved.results if one.account_id == "deccan")
+    wrong = deccan.brief.points[0].model_copy(update={"text": "Orders fell by 99%."})
+    brief = deccan.brief.model_copy(update={"points": (wrong, *deccan.brief.points[1:])})
+    changed = deccan.model_copy(update={"brief": brief})
+    scans = saved.model_copy(update={"results": (changed,)})
+    monkeypatch.setattr(store, "latest_scan", lambda: scans)
+    result = last(scan.try_out("shah", "deccan"))
+    assert result.dropped == 1 and wrong not in result.brief.points
+
+
+def test_words_that_were_hidden_in_the_saved_scan_stay_hidden_and_still_count(committed_scan, monkeypatch):
+    saved = store.latest_scan()
+    deccan = next(one for one in saved.results if one.account_id == "deccan")
+    hidden = [
+        signal.model_copy(update={"quote": privacy.HIDDEN, "has_personal_details": True})
+        for signal in deccan.signals
+        if signal.kind != "instruction_to_ai"
+    ]
+    scans = saved.model_copy(update={"results": (deccan.model_copy(update={"signals": hidden}),)})
+    monkeypatch.setattr(store, "latest_scan", lambda: scans)
+    result = last(scan.try_out("shah", "deccan"))
+    assert [signal.quote for signal in result.signals] == [privacy.HIDDEN] * len(hidden)
+    assert result.score == deccan.score
+
+
+def test_a_try_out_without_ai_and_without_a_saved_scan_still_gives_the_score():
+    result = last(scan.try_out("shah", "deccan"))
+    assert result.score.points == 10 and result.brief is None
+    assert result.steps[Step.SIGNAL] is StepState.NOT_READY
+
+
+@pytest.mark.parametrize("account_id", ["godavari", "nobody", ""])
+def test_nobody_can_try_out_a_client_of_someone_else(account_id, fake_ai):
+    with pytest.raises(access.AccessDenied):
+        scan.try_out("shah", account_id)
+    assert fake_ai.asked == []
+
+
+def test_each_step_says_what_is_known_after_it(committed_scan):
+    tried = scan.try_out("menon", "deccan")
+    stands = list(scan.way(tried.assistant, tried.data, tried.as_of))
+    assert [stand.after for stand in stands] == [None, *Step, None]
+    assert stands[0].result.signals == () and stands[0].result.brief is None
+    assert stands[1].result.signals and stands[1].result.steps[Step.WRITER] is StepState.SKIPPED
+    assert stands[3].result.brief and stands[-1].result.brief

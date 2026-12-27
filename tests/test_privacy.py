@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from kestrel import privacy, store
+from kestrel import config, privacy, store
 
 
 @pytest.mark.parametrize(
@@ -130,6 +130,77 @@ def test_ordinary_numbers_stay(text):
     assert privacy.clean(text) == text
 
 
+@pytest.mark.parametrize(
+    "price_list",
+    [
+        "SKF 6205 ₹450, SKF 6206 ₹520, SKF 6207 ₹1,610.50",
+        "Bearing A Rs. 450/- each; bearing B Rs 520/-; valve C INR 12,400",
+        "6205 at 450 per piece, 6206 at 520 per piece, seal kit at 1,200 per set",
+        "Belt 340/kg\nSplice 90/pc\nMotor 18500/unit",
+        "6205-2RS\t450.00\n6206-2RS\t520.00\n6207-2RS\t610.00",
+        "| 6205-2RS | 450.00 |\n| 6206-2RS | 520.00 |\n| 6207-2RS | 610.00 |",
+        "Belt 340 per mtr, grease 450 per bag, seal 520 apiece",
+        "Belt 450.00, grease 520.00, seal 610.00",
+        "Washer\t4.50\nRing\t5.20\nPin\t61.00",
+        "SKF 6205 at 450 rs, SKF 6206 at 520Rs., SKF 6207 at 610 rupees",
+        "SKF 6205 Rs 450\nSKF 6206 Rs. 520\nSKF 6207 rupees 610",
+    ],
+)
+def test_the_prices_of_a_pasted_price_list_are_removed(price_list):
+    cleaned = privacy.clean(f"He sent our list. {price_list}. Wants an answer by Friday.")
+    assert cleaned.count("[price removed]") == config.PRICE_LIST_FROM == 3
+    assert "Wants an answer by Friday" in cleaned and "He sent our list" in cleaned
+    for price in ("450", "520", "610", "12,400", "1,200", "340", "90/", "18500"):
+        assert price not in cleaned
+    assert privacy.shown(f"List: {price_list}") == privacy.clean(f"List: {price_list}")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The invoice of ₹40,000 is open, and the credit note of ₹2,500 is missing.",
+        "Deals of ₹60 lakh, ₹20 lakh, ₹8 lakh and ₹1.5 crore are open.",
+        "Shafts of 25.40 mm, 30.15 mm and 45.00 mm came late.",
+        "Orders 7731, 7740 and 7802 were late by 3, 5 and 9 days.",
+        "On time in Q1 98.50%, Q2 91.25% and Q3 80.00%.",
+        "Visits on 12.11, 14.11 and 18.11, each time at 10.30.",
+        "We met.  12.11 was fine.  14.11 was not.  18.11 is open.",
+        "Pipes of 1.25 inch, 1.50 inch and 2.25 inch, and a motor of 5.50 kW.",
+        "Bearings 6205-2RS, 6206 2RS, 6207RS and 6208-2RS came late.",
+        "Send 100 each of the 6205, 200 each of the 6206 and 50 each of the seals.",
+    ],
+)
+def test_a_few_amounts_deals_and_sizes_are_no_price_list(text):
+    assert privacy.clean(text) == text
+
+
+@pytest.mark.parametrize(
+    "phone",
+    [
+        "Rs 90000 00000",
+        "rupees 90000-00000",
+        "rupees 080-20000000",
+        "rupees 90000  00000",
+        "call 90000 00000 rs",
+        "+91 90000 00000 rupees",
+        "90000 00000 per piece",
+    ],
+)
+def test_a_phone_number_next_to_a_price_word_goes_as_a_whole(phone):
+    cleaned = privacy.clean(f"Seal ₹450, belt ₹520, pump ₹610, {phone}")
+    assert cleaned.count("[price removed]") == 3 and cleaned.count("[phone removed]") == 1
+    assert not any(letter.isdigit() for letter in cleaned)
+
+
+def test_prices_that_stand_in_a_row_of_numbers_still_make_a_price_list():
+    cleaned = privacy.clean("₹465; 1252/-; 90000 00000; ₹826")
+    assert "465" not in cleaned and "1252" not in cleaned and "826" not in cleaned
+
+
+def test_a_rupee_word_at_the_end_of_a_line_does_not_save_the_phone_number_below():
+    assert privacy.clean("They pay 745 rs\n90000-00000") == "They pay 745 rs\n[phone removed]"
+
+
 def test_a_very_long_text_does_not_block_the_scan():
     started = time.monotonic()
     privacy.clean("a" * 10_000)
@@ -139,6 +210,8 @@ def test_a_very_long_text_does_not_block_the_scan():
     privacy.clean("call on " * 2_000 + "1 " * 2_000)
     privacy.clean("a at b.c dot " * 1_000)
     privacy.clean("skype: " + "a." * 5_000 + "linkedin.com/" * 500)
+    privacy.clean("₹" + "1," * 5_000 + " per" * 2_000 + "₹1 " * 3_000)
+    privacy.clean("1 rs " * 2_000 + "|  1" * 2_000 + "\t" * 5_000)
     assert time.monotonic() - started < 0.5
 
 

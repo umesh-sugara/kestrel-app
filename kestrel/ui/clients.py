@@ -1,21 +1,25 @@
-"""Page: all clients the user may see, the ones that need action first."""
+"""Page: all clients the user may see in one table, the ones that need action first."""
 
+from contextlib import nullcontext
 from datetime import timedelta
 
 import altair as alt
 import streamlit as st
-from markupsafe import Markup
 
 from kestrel import access, config
-from kestrel.schema import ClientView, HealthScore
-from kestrel.ui import parts
+from kestrel.schema import Band, ClientView
+from kestrel.ui import parts, tables
+from kestrel.ui.client_table import OVERVIEW, show_table
+
+ALL = "all"
 
 
 def orders_of(clients: list[ClientView]) -> float:
     return sum(quarter.value_lakh for client in clients for quarter in parts.last_quarters(client))
 
 
-def show_headline(clients: list[ClientView], urgent: list[ClientView]) -> None:
+def show_headline(clients: list[ClientView]) -> None:
+    urgent = [client for client in clients if parts.band_of(client) in config.NEEDS_ACTION]
     total = orders_of(clients)
     if not urgent:
         st.title("No client needs action now")
@@ -27,127 +31,41 @@ def show_headline(clients: list[ClientView], urgent: list[ClientView]) -> None:
     st.markdown(f"{who} ordered **{parts.money(orders_of(urgent))}** in the last four quarters{share}.")
 
 
-def show_share(clients: list[ClientView]) -> None:
-    """One bar of all orders, cut by health. The list under it is also the key to the colors."""
+def show_numbers(clients: list[ClientView]) -> Band | str | None:
+    """One plate per health with its number of clients. It is the key to the colors, and a click filters."""
+    chosen = st.session_state.get("health", ALL)
     groups = {
-        band: [client for client in clients if parts.band_of(client) is band] for band in config.URGENCY
+        band: [client for client in clients if parts.band_of(client) is band]
+        for band in config.URGENCY
+        if band or any(client.score is None for client in clients)
     }
-    groups = {band: group for band, group in groups.items() if group}
-    bar = parts.join(
-        parts.html(
-            '<span style="{style};flex:{size:.1f}" title="{name}: {orders}"></span>',
-            style=parts.band_style(band),
-            size=orders_of(group),
-            name=parts.band_name(band),
-            orders=parts.money(orders_of(group)),
-        )
-        for band, group in groups.items()
-    )
-    key = parts.join(
-        parts.html(
-            '<li style="{style}"><span class="k-dot"></span><strong>{name}</strong> '
-            '<span class="k-quiet">{count} client{s}, {orders}</span></li>',
-            style=parts.band_style(band),
-            name=parts.band_name(band),
-            count=len(group),
-            s="" if len(group) == 1 else "s",
-            orders=parts.money(orders_of(group)),
-        )
-        for band, group in groups.items()
-    )
-    parts.show(
-        parts.html(
-            '<div class="k-panel"><div class="k-share" role="img" aria-label="Orders by health">{}</div>'
-            '<ul class="k-key">{}</ul></div>',
-            bar,
-            key,
-        )
-    )
-
-
-def reasons(score: HealthScore) -> Markup:
-    """What cost points, the biggest loss first, then what we do not know."""
-    rows = [(f"−{part.out_of - part.points:.0f}", part.reason) for part in score.losses]
-    rows += [("?", unknown) for unknown in score.missing]
-    rows = rows or [("", score.parts[0].reason)]
-    items = parts.join(parts.html("<li><b>{}</b><span>{}</span></li>", *row) for row in rows)
-    return parts.html('<ul class="k-reasons">{}</ul>', items)
-
-
-def worst_words(client: ClientView) -> Markup:
-    """The quote that lowered the band. All others are on the page of the client."""
-    source_id = client.score.lowered_by
-    said = [signal for signal in client.said if signal.kind in config.SERIOUS_SIGNALS]
-    chosen = [signal for signal in said if signal.source_id == source_id] or said
-    return parts.html('<div class="k-wide">{}</div>', parts.quote(chosen[0])) if chosen else Markup("")
-
-
-def last_action(client: ClientView) -> Markup:
-    if not client.actions:
-        return Markup("")
-    return parts.html('<br><span class="k-quiet">{}</span>', parts.action_line(client.actions[0]))
-
-
-def show_card(client: ClientView) -> None:
-    quarters = parts.last_quarters(client)
-    values = parts.join(parts.html("<span>{:g}</span>", quarter.value_lakh) for quarter in quarters)
-    average = parts.own_average(client)
-    with st.container(key=f"card_{client.account_id}"):
-        parts.show(
-            parts.html(
-                '<div class="k-panel" style="{style}">{plate}<div class="k-story">'
-                '<div class="k-wide"><h3>{name}</h3>'
-                '<p class="k-quiet">{owner}, {territory}<br>{renewal}</p></div>'
-                '<div>{columns}<div class="k-values">{values}</div>'
-                '<p class="k-quiet">Orders per quarter, ₹ lakh. {average}</p></div>'
-                '{reasons}{said}<p class="k-next k-wide"><strong>Do next</strong><br>{step}{done}</p>'
-                "</div></div>",
-                style=parts.band_style(parts.band_of(client)),
-                plate=parts.plate(client),
-                name=client.name,
-                owner=client.owner,
-                territory=client.territory,
-                renewal=parts.renewal(client),
-                columns=parts.columns(client),
-                values=values,
-                average="" if average is None else f"Dashed line: own average, {average:.0f}",
-                reasons=reasons(client.score),
-                said=worst_words(client),
-                step=client.score.next_step,
-                done=last_action(client),
+    colors = "".join(f".st-key-plate_{plate_key(band)}{{{parts.band_style(band)}}}" for band in groups)
+    st.html(f"<style>{colors}</style>")
+    with st.container(key="plates", horizontal=True, gap="small"):
+        for band, group in {ALL: clients, **groups}.items():
+            name = "All clients" if band == ALL else parts.band_name(band)
+            st.button(
+                f"**{len(group)}** {name} :small[{parts.money(orders_of(group))}]",
+                key=f"plate_{plate_key(band)}",
+                on_click=choose,
+                args=(band,),
+                type="primary" if band == chosen else "secondary",
+                disabled=not group and band != chosen,
             )
-        )
-        parts.show_client_link(client.account_id, f"Open {client.name}")
+    return chosen
 
 
-def show_row(client: ClientView) -> None:
-    score = client.score
-    change = score.order_change if score else None
-    orders = "No earlier orders" if change is None else f"{change:+.0%} on own average".replace("-", "−")
-    with st.container(key=f"row_{client.account_id}", horizontal=True, vertical_alignment="center"):
-        parts.show(
-            parts.html(
-                '<div class="k-panel"><div class="k-row">'
-                '<div><span class="k-chip" style="{style}">{health}</span></div>'
-                '<div><h3>{name}</h3><span class="k-quiet">{owner}</span></div>{columns}'
-                '<div>{orders}<br><span class="k-quiet">{score}</span></div>'
-                '<div class="k-wide">{step}<br><span class="k-quiet">{renewal}</span></div></div></div>',
-                style=parts.band_style(parts.band_of(client)),
-                health=parts.band_name(parts.band_of(client)),
-                name=client.name,
-                owner=client.owner,
-                columns=parts.columns(client),
-                orders=orders,
-                score="No score" if not score or score.points is None else f"Score {score.points} of 100",
-                step=score.next_step if score else "The last scan has no result for this client",
-                renewal=parts.renewal(client),
-            )
-        )
-        parts.show_client_link(client.account_id, "Open")
+def plate_key(band: Band | str | None) -> str:
+    return "not_scored" if band is None else str(band)
+
+
+def choose(band: Band | str | None) -> None:
+    """A second click on the same number shows all clients again."""
+    st.session_state["health"] = ALL if band == st.session_state.get("health", ALL) else band
 
 
 def chart_colors() -> alt.Color:
-    """The same color per health in every chart. The bar on top of the page is their key."""
+    """The same color per health in every chart. The plates on top of the page are their key."""
     names = [parts.band_name(band) for band in config.URGENCY]
     colors = [parts.band_color(band) for band in config.URGENCY]
     return alt.Color("health:N", scale=alt.Scale(domain=names, range=colors), legend=None, title="Health")
@@ -239,56 +157,48 @@ def show_renewals(clients: list[ClientView]) -> None:
     )
 
 
-def filtered(clients: list[ClientView]) -> list[ClientView]:
-    """Behind one button beside the headline, so that nothing pushes the clients in danger down."""
-    if len(clients) < config.FILTERS_FROM:
+def of_chosen_reps(clients: list[ClientView]) -> list[ClientView]:
+    owners = sorted({client.owner for client in clients})
+    if len(owners) < 2:
         return clients
-    present = {parts.band_of(client) for client in clients}
-    with st.popover("Filter clients"):
-        health = st.multiselect(
-            "Health", [parts.band_name(band) for band in config.URGENCY if band in present], key="health"
-        )
-        owner = st.multiselect("Sales rep", sorted({client.owner for client in clients}), key="owner")
-    kept = [
-        client
-        for client in clients
-        if (not health or parts.band_name(parts.band_of(client)) in health)
-        and (not owner or client.owner in owner)
-    ]
-    return kept
+    chosen = st.multiselect("Sales rep", owners, key="owner", placeholder="All reps", width=280)
+    return [client for client in clients if not chosen or client.owner in chosen]
 
 
-def show_filter_note(shown: int, total: int) -> None:
-    chosen = [name for key in parts.FILTERS for name in st.session_state.get(key, [])]
-    if chosen:
-        st.caption(f"Filter is on: {', '.join(chosen)}. {shown} of {total} clients shown.")
-
-
-def show_clients(clients: list[ClientView], urgent: list[ClientView]) -> None:
+def show_table_and_charts(clients: list[ClientView]) -> None:
     unscored = sum(client.score is None for client in clients)
     if unscored:
         st.warning(
             f"No score for {unscored} of {len(clients)} clients, because the last scan did not run or "
             "failed for them. They may need action too."
         )
-    show_share(clients)
-    cards = urgent[: config.CARDS_SHOWN]
-    if cards:
-        st.subheader("Act on these first")
-        with st.grid(min(len(cards), 3), min_column_width=320, gap="medium"):
-            for client in cards:
-                show_card(client)
+    show_table("clients", OVERVIEW, clients)
     with st.grid(2, min_column_width=360, gap="medium"):
         with st.container():
             show_order_changes(clients)
         with st.container():
             show_renewals(clients)
-    others = clients[len(cards) :]
-    if others:
-        st.subheader("Other clients" if cards else "Your clients")
-        with st.container(gap="xsmall"):
-            for client in others:
-                show_row(client)
+
+
+def show_calls_and_emails(clients: list[ClientView]) -> None:
+    tables.show_calls(clients)
+    tables.show_emails(clients)
+
+
+TABS = {
+    "Clients": show_table_and_charts,
+    "Follow-ups": tables.show_follow_ups,
+    "Orders by quarter": tables.show_accounts,
+    "Open deals": tables.show_deals,
+    "Open cases": tables.show_open_cases,
+    "Calls and emails": show_calls_and_emails,
+}
+
+
+def show_tabs(clients: list[ClientView]) -> None:
+    for (name, show_tab), tab in zip(TABS.items(), st.tabs(list(TABS)), strict=True):
+        with tab, nullcontext() if name == "Clients" else st.container(key=f"paper_{show_tab.__name__}"):
+            show_tab(clients)
 
 
 def show_page() -> None:
@@ -299,15 +209,19 @@ def show_page() -> None:
         return
     with st.container(horizontal=True, vertical_alignment="center"):
         headline = st.container()
-        shown = filtered(clients)
-    show_filter_note(len(shown), len(clients))
+        of_reps = of_chosen_reps(clients)
+    with headline:
+        show_headline(of_reps)
+    health = show_numbers(of_reps)
+    shown = [client for client in of_reps if health in (ALL, parts.band_of(client))]
+    if len(shown) < len(clients) or health != ALL:
+        chosen = [] if health == ALL else [parts.band_name(health)]
+        chosen += st.session_state.get("owner", [])
+        st.caption(f"Showing {len(shown)} of {len(clients)} clients: {', '.join(chosen)}")
     if shown:
-        urgent = [client for client in shown if parts.band_of(client) in config.NEEDS_ACTION]
-        with headline:
-            show_headline(shown, urgent)
-        show_clients(shown, urgent)
+        show_tabs(shown)
     else:
-        st.info("No client matches these filters.")
+        st.info("No client matches this choice.")
     unread = sum(not client.was_read for client in clients)
     st.caption(
         f"As of {parts.long_day(clients[0].as_of)}. Mocked: data comes from local files, not Salesforce. "

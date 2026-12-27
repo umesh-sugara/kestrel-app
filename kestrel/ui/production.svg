@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" role="img" aria-label="Diagram of the production system. The nightly path and the daytime path are explained in the numbered list below it.">
+  <defs>
+    <marker id="night" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1d4b6e"/></marker>
+    <marker id="day" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b3541e"/></marker>
+  </defs>
+  <style>
+    .box { fill: #fff; stroke: #16283a; stroke-width: 1.6; }
+    .t { font: 600 16px "Segoe UI", Arial, sans-serif; fill: #16283a; }
+    .s { font: 14px "Segoe UI", Arial, sans-serif; fill: #41505d; }
+    .night { fill: none; stroke: #1d4b6e; stroke-width: 2.4; }
+    .day { fill: none; stroke: #b3541e; stroke-width: 2.4; stroke-dasharray: 8 5; }
+    .dot { font: 700 14px "Segoe UI", Arial, sans-serif; fill: #fff; text-anchor: middle; }
+  </style>
+  <rect x="232" y="12" width="548" height="430" rx="8" fill="#edf1f4" stroke="#8b9aa7" stroke-width="1.5"/>
+  <text x="250" y="37" class="t">Kestrel’s own AWS account, Mumbai</text>
+
+  <rect class="box" x="12" y="66" width="168" height="62" rx="5"/><text x="26" y="92" class="t">Quoting tool</text><text x="26" y="113" class="s">CSV file every night</text>
+  <rect class="box" x="12" y="190" width="168" height="80" rx="5"/><text x="26" y="216" class="t">Salesforce</text><text x="26" y="237" class="s">Clients, deals, cases,</text><text x="26" y="256" class="s">notes, logged emails</text>
+
+  <rect class="box" x="256" y="58" width="206" height="196" rx="5"/><text x="272" y="85" class="t">Nightly job</text>
+  <text x="272" y="110" class="s">Load and check the data</text><text x="272" y="133" class="s">Remove contact details</text><text x="272" y="156" class="s">AI finds signals in notes</text><text x="272" y="179" class="s">Code calculates the score</text><text x="272" y="202" class="s">AI explains and drafts</text><text x="272" y="225" class="s">Code and AI check it</text>
+
+  <rect class="box" x="570" y="58" width="190" height="80" rx="5"/><text x="586" y="84" class="t">Amazon Bedrock</text><text x="586" y="105" class="s">Two models: if one</text><text x="586" y="124" class="s">fails, the other answers</text>
+
+  <rect class="box" x="256" y="318" width="206" height="62" rx="5"/><text x="272" y="344" class="t">Postgres</text><text x="272" y="365" class="s">Scans, actions, user table</text>
+  <rect class="box" x="570" y="292" width="190" height="104" rx="5"/><text x="586" y="318" class="t">Web app</text><text x="586" y="340" class="s">Access check first,</text><text x="586" y="360" class="s">then the page, the</text><text x="586" y="380" class="s">Excel file, the draft</text>
+
+  <rect class="box" x="826" y="170" width="162" height="62" rx="5"/><text x="840" y="196" class="t">Outlook, Slack</text><text x="840" y="217" class="s">One alert per person</text>
+  <rect class="box" x="826" y="262" width="162" height="44" rx="5"/><text x="840" y="290" class="t">Entra ID sign-in</text>
+  <rect class="box" x="826" y="348" width="162" height="62" rx="5"/><text x="840" y="374" class="t">Rep, manager,</text><text x="840" y="394" class="t">VP Sales</text>
+
+  <path class="night" d="M180 97H252" marker-end="url(#night)"/>
+  <path class="night" d="M180 222H252" marker-end="url(#night)"/>
+  <path class="night" d="M462 98H566" marker-end="url(#night)" marker-start="url(#night)"/>
+  <path class="night" d="M359 254V314" marker-end="url(#night)"/>
+  <path class="night" d="M462 201H822" marker-end="url(#night)"/>
+  <path class="day" d="M822 379H764" marker-end="url(#day)" marker-start="url(#day)"/>
+  <path class="day" d="M760 320H792V284H822" marker-end="url(#day)"/>
+  <path class="day" d="M566 349H466" marker-end="url(#day)" marker-start="url(#day)"/>
+  <path class="day" d="M640 396V420H96V274" marker-end="url(#day)"/>
+
+  <g fill="#1d4b6e"><circle cx="207" cy="97" r="12"/><circle cx="207" cy="222" r="12"/><circle cx="516" cy="98" r="12"/><circle cx="359" cy="286" r="12"/><circle cx="640" cy="201" r="12"/></g>
+  <g fill="#b3541e"><circle cx="793" cy="302" r="12"/><circle cx="516" cy="349" r="12"/><circle cx="207" cy="420" r="12"/></g>
+  <g class="dot"><text x="207" y="102">1</text><text x="207" y="227">2</text><text x="516" y="103">3</text><text x="359" y="291">4</text><text x="640" y="206">5</text><text x="793" y="307">6</text><text x="516" y="354">7</text><text x="207" y="425">8</text></g>
+
+  <path class="night" d="M20 476H70"/><text x="80" y="481" class="s">At night, with the app’s own read-only identity</text>
+  <path class="day" d="M440 476H490"/><text x="500" y="481" class="s">During the day, with the rights of the signed-in person</text>
+</svg>

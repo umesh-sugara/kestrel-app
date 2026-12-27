@@ -64,7 +64,7 @@ def app_of(user_id):
 
 
 def refused_without_a_page(user_id, account_id):
-    for make in (qbr.for_client, qbr.for_us):
+    for make in (qbr.for_client, qbr.for_us, qbr.for_deliveries):
         with pytest.raises(access.AccessDenied):
             make(user_id, account_id)
     with pytest.raises(access.AccessDenied):
@@ -76,7 +76,7 @@ def refused_without_a_page(user_id, account_id):
 def test_05_a_client_of_someone_else_is_refused_by_page_link_excel_and_action(user_id, account_id):
     scan.run(TODAY)
     app = app_of(user_id)
-    for page in (parts.CLIENT_PAGE, parts.QBR_PAGE):
+    for page in (parts.CLIENT_PAGE, parts.REPORTS_PAGE):
         app.switch_page(page)
         app.query_params["client"] = account_id  # what a link does
         app.run()
@@ -97,10 +97,10 @@ def test_14_a_scan_an_excel_file_and_an_action_leave_the_source_files_alone():
     before = hashes()
     scan.run(TODAY)
     app = app_of("shah")
-    app.switch_page(parts.QBR_PAGE)
+    app.switch_page(parts.REPORTS_PAGE)
     app.query_params["client"] = "deccan"
     app.run()
-    assert len(app.get("download_button")) == 2
+    assert len(app.get("download_button")) == 4
     app.switch_page(parts.CLIENT_PAGE)
     app.query_params["client"] = "deccan"
     app.run()

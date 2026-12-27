@@ -1,55 +1,53 @@
-"""Page: the email that the signed-in user would get after the nightly scan."""
+"""Page: the email that the signed-in user would get after the nightly scan. Its rows open with a click."""
 
 import streamlit as st
+from markupsafe import Markup
 
-from kestrel import alerts, config
-from kestrel.schema import Alert, AlertEmail
+from kestrel import access, alerts
+from kestrel.schema import Alert, AlertEmail, ClientView, User
 from kestrel.ui import parts
+from kestrel.ui.client_table import HEALTH, NAME, NEXT_STEP, Column, name_only, show_table, two_lines
 
 
-def show_alert(alert: Alert, reader: str) -> None:
-    owner = f"{alert.owner}, {alert.territory}" if alert.owner != reader else ""
-    parts.show(
-        parts.html(
-            '<div class="k-panel k-alert" style="{style}"><p><span class="k-chip">{health}</span> '
-            '<span class="k-quiet">{owner}</span></p><h3>{name}</h3><p>{reasons}</p>'
-            '<p class="k-next"><strong>Do next</strong><br>{step}</p></div>',
-            style=parts.band_style(alert.band),
-            health=config.BAND_NAMES[alert.band],
-            owner=owner,
-            name=alert.client,
-            reasons=". ".join(alert.reasons),
-            step=alert.next_step,
+def why(alert: Alert) -> str:
+    return ". ".join(alert.reasons)
+
+
+def answer(alert: Alert) -> Markup:
+    done = parts.action_line(alert.handled)
+    return two_lines(done, f"No alert until {parts.long_day(alert.quiet_until)}, unless it gets worse")
+
+
+def show_email(email: AlertEmail, clients: dict[str, ClientView], reader: User) -> None:
+    by_client = {alert.account_id: alert for alert in (*email.alerts, *email.handled)}
+    others = any(alert.owner != reader.name for alert in by_client.values())
+    client = NAME if others else Column(NAME.name, NAME.shape, name_only)
+    if email.alerts:
+        parts.show(
+            parts.html(
+                '<div class="k-panel k-letter-head"><p>To <strong>{}</strong></p>'
+                "<p>Subject <strong>{}</strong></p></div>",
+                email.to,
+                email.subject,
+            )
         )
-    )
-    parts.show_client_link(alert.account_id, f"Open {alert.client}")
-
-
-def show_handled(email: AlertEmail) -> None:
-    lines = parts.join(
-        parts.html(
-            '<li><strong>{}</strong>, {}<br>{} <span class="k-quiet">No alert until {}, unless it gets '
-            "worse.</span></li>",
-            alert.client,
-            config.BAND_NAMES[alert.band],
-            parts.action_line(alert.handled, with_note=False),  # an email can be passed on
-            parts.long_day(alert.quiet_until),
-        )
-        for alert in email.handled
-    )
-    parts.show(
-        parts.html(
-            '<div class="k-panel"><h3>Somebody already acted</h3><ul class="k-lines">{}</ul></div>', lines
-        )
-    )
+        reason = Column("Why", "wide", lambda one: why(by_client[one.account_id]))
+        rows = [clients[alert.account_id] for alert in email.alerts]
+        show_table("alerts", (HEALTH, client, reason, NEXT_STEP), rows)
+    if email.handled:
+        st.subheader("Somebody already acted")
+        done = Column("What was done", "wide", lambda one: answer(by_client[one.account_id]))
+        rows = [clients[alert.account_id] for alert in email.handled]
+        show_table("handled", (HEALTH, client, done), rows)
 
 
 def show_page() -> None:
-    email = alerts.email_for(parts.signed_in_user().user_id)
+    reader = parts.signed_in_user()
+    email = alerts.email_for(reader.user_id)
     st.title("Alert email")
     st.markdown(
         "This is what you would get in the morning after the nightly scan. "
-        "Mocked: this is a preview, and nothing is sent."
+        "Mocked: this is a preview, and nothing is sent. Click on a client to see why."
     )
     if not email.alerts:
         st.info(
@@ -60,22 +58,7 @@ def show_page() -> None:
                 else "No client of yours has an alert."
             )
         )
-    if not (email.alerts or email.handled):
-        return
-    with st.container(key="paper_email"):
-        if email.alerts:
-            parts.show(
-                parts.html(
-                    '<div class="k-panel"><p class="k-quiet">To {}</p><h2>{}</h2></div>',
-                    email.to,
-                    email.subject,
-                )
-            )
-        for alert in email.alerts:
-            with st.container(gap="xsmall"):
-                show_alert(alert, email.to)
-        if email.handled:
-            show_handled(email)
+    show_email(email, {one.account_id: one for one in access.list_clients(reader.user_id)}, reader)
 
 
 show_page()

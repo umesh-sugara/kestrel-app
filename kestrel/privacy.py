@@ -1,7 +1,9 @@
-"""Removes phone numbers and email addresses, and finds words about somebody's health or family."""
+"""Removes contact details and price lists, and finds words about somebody's health or family."""
 
 import re
 import unicodedata
+
+from kestrel import config
 
 HIDDEN = "[private detail removed]"
 NOT_SHOWN = "[words not shown]"  # they belong to an order to AI, or may belong to one
@@ -19,7 +21,7 @@ NO_PHONE = re.compile(
             r"(?<!\d)(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)",
             r"(?<!\d)(?:0?[1-9]|[12]\d|3[01])(?P<sign>[/.-])(?:0?[1-9]|1[0-2])(?P=sign)(?:19|20)\d\d(?!\d)",
             # an amount: after a rupee sign, in Indian groups, in western groups, or with a decimal point
-            rf"(?:₹|\brs\.?|\binr)\s?(?!{MOBILE})\d[\d,]*(?:\.\d{{1,2}})?(?!\d|\.\d)",
+            rf"(?:₹|\brs\.?|\binr)[^\S\n]?(?!{MOBILE})\d[\d,]*(?:\.\d{{1,2}})?(?!\d|\.\d)",
             r"(?<![\d,.])\d{1,2}(?:,\d\d){0,2},\d{3}(?:\.\d{1,2})?(?![,.]?\d)",
             r"(?<![\d,.])\d{1,3}(?:,\d{3}){1,2}(?:\.\d{1,2})?(?![,.]?\d)",
             r"(?<![\d.])\d{1,8}\.\d{1,2}(?![\d.])",
@@ -58,6 +60,27 @@ EMAIL = re.compile(
     re.IGNORECASE,
 )
 
+# The price of one item: "₹450", "Rs 520/-", "450 rupees", "1,200 per set", or "145.00". A larger amount, or
+# one in lakh, is a payment or a deal.
+UP_TO_99999 = r"(?:\d{1,2},\d{3}|\d{1,5})"
+AMOUNT = rf"{UP_TO_99999}(?:\.\d{{1,2}})?(?![\d.,]?\d)"
+PER_ITEM = (
+    r"(?:\s?(?:/|per\s|a\s)\s?(?:pieces?|pcs?|nos?|units?|each|sets?|kits?|kgs?|tons?|tonnes?|met(?:er|re)s?|"
+    r"mtrs?|lit(?:er|re)s?|ltrs?|box(?:es)?|bags?|drums?|dozens?|rolls?|pairs?)\b|\s?/-(?:\s?each\b)?|"
+    r"\seach\b(?!\sof\b)|\sapiece\b)"
+)
+NO_ITEM = r"(?!\s?(?:lakhs?|lacs?|crores?|cr|million|mn|mm|cm|m|kg|g|bar|hours?|days?)\b|\s?%)"
+# In "SKF 6205 Rs 450" the word belongs to the number behind it, and "6205-2RS" is the name of a bearing.
+RUPEES_AFTER = r"(?<=\d\d)(?:\s|(?-i:(?!RS)))(?:rs|rupees?|inr)\b(?![ \t.:-]{0,4}\d)"
+# "12.11" is also a day and "10.30" a time, so a short number is a price only in a column of a table.
+WITH_CENTS = r"(?:(?:(?<=[\t|])|(?<=\|\s)|(?<=[ ]{3}))\d{1,2}|\d{1,2},\d{3}|\d{3,5})\.\d\d"
+PRICE = re.compile(
+    rf"(?:₹|\b(?:rs\.?|rupees|inr))\s?{AMOUNT}{NO_ITEM}{PER_ITEM}?|"
+    rf"(?<![\w.,]){AMOUNT}(?:{PER_ITEM}|{RUPEES_AFTER})|"
+    rf"(?<![\w.,]){WITH_CENTS}(?![\d.,]?\d){NO_ITEM}",
+    re.IGNORECASE,
+)
+
 # Health and family. A word list misses some cases, so a person still reads every draft.
 PRIVATE_WORDS = re.compile(
     r"\b(?:surger\w*|hospital\w*|medical|medicine|illness|ill|sick\w*|disease|cancer|diabet\w*|covid|"
@@ -84,8 +107,15 @@ WORK_WORDS = re.compile(
 
 
 def clean(text: str) -> str:
-    """The text without phone numbers and email addresses. Names of people stay."""
-    return _without_contacts(plain(text))
+    """The text without contact details and without the prices of a price list. Names of people stay.
+
+    The contacts go first, because half of a phone number can look like a price. One or two amounts are
+    part of normal business, for example an open invoice.
+    """
+    normal = plain(text)
+    cleaned = _without_contacts(normal)
+    is_price_list = len(PRICE.findall(normal)) >= config.PRICE_LIST_FROM
+    return PRICE.sub("[price removed]", cleaned) if is_price_list else cleaned
 
 
 def has_contact(text: str) -> bool:

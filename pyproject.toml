@@ -47,9 +47,10 @@ containers = ["kestrel"]
 exhaustive = true
 layers = [
   "ui",
+  "stories",
   "scan",
   "agents | qbr | alerts | evaluation",
-  "ai | access | health",
+  "ai | access | health | followups | worth",
   "privacy | store",
   "config",
   "schema",

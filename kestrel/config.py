@@ -6,6 +6,7 @@ from kestrel.schema import (
     ActionKind,
     Band,
     CallResult,
+    DueIn,
     Provider,
     ProviderState,
     Role,
@@ -16,6 +17,24 @@ from kestrel.schema import (
 
 # The extract was taken on this day. With live data this would be today.
 DATA_AS_OF = date(2026, 12, 1)
+
+# A text with this many prices of single items is a price list, and its prices go before AI reads it.
+PRICE_LIST_FROM = 3
+
+# --- The business case. The first numbers are from Kestrel, the guesses are ours ---
+
+REPS = 120
+REP_COST_LAKH = 18  # per year
+ACCOUNTS_PER_REP = 8
+REVIEWS_PER_YEAR = 4
+REVIEW_HOURS_TODAY = 4  # "half a day"
+PREPARING_HOURS_PER_WEEK = 3  # the survey: 45 of 120 reps
+LOST_ORDERS_LAKH = 320  # two key accounts, per year
+HOURS_PER_WEEK = 40
+WORKING_WEEKS = 48
+BASE_CASE = {"margin": 0.20, "kept": 0.50, "users": 0.75, "review_hours": 1.0}
+LOW_CASE = {"margin": 0.20, "kept": 0.25, "users": 0.375, "review_hours": 1.0}
+RUNNING_COSTS_LAKH = {"AI": (2, 2), "Servers": (3, 6), "A third of an engineer": (8, 12)}  # per year
 
 # Letters in the words that AI copies as a proof. Shorter ones would be found in almost any text.
 SHORTEST_QUOTE = 8
@@ -111,6 +130,10 @@ SECTION_NAMES = {
 }
 SOURCE_NAMES = {"call": "Call", "email": "Email", "case": "Case"}
 
+# Words in the subject of a support case. They decide what goes into the delivery performance report.
+REPORT_REQUEST = "delivery performance report"
+LATE_DELIVERY = "late delivery"
+
 # Where a record comes from.
 ORIGIN_NAMES = {"case": "Case study", "synthetic": "Made up"}
 
@@ -147,11 +170,27 @@ QUARTER_DAYS = 92
 # A renewal within this many days is marked, and becomes the next step of a healthy client.
 RENEWAL_SOON_DAYS = 90
 
-# The dashboard. Clients above these limits are never lost: the list below the cards has all of them.
+# Follow-ups. An open case older than this, and a deal that closes sooner than this, are more urgent.
+CASE_OLD_DAYS = 14
+DEAL_SOON_DAYS = 30
+CONTACT_DAYS = 30  # after so many days without a call or an email it is time for one
+DUE_NAMES = {DueIn.WEEK: "This week", DueIn.MONTH: "This month", DueIn.KEEP: "Keep in mind"}
+
+# What to do when a client says this. A serious signal is in the next step of the score already.
+SIGNAL_FOLLOW_UPS = {
+    SignalKind.SECOND_SUPPLIER: (DueIn.WEEK, "Ask openly about the second supplier"),
+    SignalKind.DELIVERY_COMPLAINT: (DueIn.WEEK, "Answer the complaint about deliveries"),
+    SignalKind.QUALITY_COMPLAINT: (DueIn.WEEK, "Answer the complaint about quality"),
+    SignalKind.CUSTOMER_REQUEST: (DueIn.WEEK, "Send what they asked for"),
+    SignalKind.GROWTH_INTEREST: (DueIn.WEEK, "Reply to their wish to buy more"),
+    SignalKind.ORDER_DELAYED: (DueIn.MONTH, "Ask when the delayed order comes"),
+    SignalKind.RENEWAL_ON_HOLD: (DueIn.MONTH, "Agree a day for the renewal talk"),
+    SignalKind.HAPPY: (DueIn.KEEP, "Thank them, and ask for a reference"),
+}
+
+# The dashboard. The table has every client, the charts below it only so many.
 QUARTERS_SHOWN = 4
-CARDS_SHOWN = 4
 CHART_ROWS = 10
-FILTERS_FROM = 5  # clients; with fewer of them filters only take space
 
 EVIDENCE_SHOWN = 4  # records under a point of the summary; a longer list opens with a click
 
@@ -295,6 +334,19 @@ PROMISE_WORDS = (
     "price cut*",
     "reduce the price",
     "lower price*",
+    "better price*",
+    "better rate*",
+    "best price*",
+    "price reduction*",
+    "adjust the price*",
+    "special rate*",
+    "special term*",
+    "free freight",
+    "free shipping",
+    "free deliver*",
+    "a credit note",  # "the missing credit note" is an open case and may be named
+    "be credited",
+    "rebate*",
     "under review",
     "under investigation",
 )

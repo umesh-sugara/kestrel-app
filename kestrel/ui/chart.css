@@ -33,6 +33,40 @@ button:disabled {
   outline-offset: 2px;
 }
 
+.examples p {
+  margin: 0 0 0.5rem;
+}
+
+.stories {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  margin-bottom: 1rem;
+}
+
+.stories button {
+  border-left: 4px solid var(--st-primary-color);
+  text-align: left;
+}
+
+.stories button[aria-pressed="true"] {
+  background: #fff3c4;
+}
+
+.stories :is(strong, span) {
+  display: block;
+  line-height: 1.35;
+}
+
+.stories strong {
+  font-weight: 600;
+}
+
+.stories span {
+  color: color-mix(in srgb, var(--st-text-color) 78%, transparent);
+  font-size: 0.8125rem;
+}
+
 .hint {
   align-items: center;
   display: flex;
@@ -67,7 +101,7 @@ button:disabled {
   fill-opacity: 1;
 }
 
-.reading [data-step]:not(.chosen, :hover) {
+.reading [data-step]:not(.chosen, .passed, :hover) {
   opacity: 0.45;
 }
 
@@ -75,6 +109,28 @@ button:disabled {
   fill: #fff3c4;
   fill-opacity: 1;
   stroke-width: 3.5;
+}
+
+.passed > :is(rect, polygon, ellipse):not(.hit) {
+  stroke-width: 3;
+}
+
+/* What travels along the arrows while a story goes through the chart. */
+
+.travels {
+  pointer-events: none;
+}
+
+.travels :is(circle, rect) {
+  fill: #16283a;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.travels text {
+  fill: #fff;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* The card comes in from the right side, like a shutter. */
@@ -125,6 +181,10 @@ button:disabled {
   --kind: #7c3aed;
 }
 
+.card[data-kind="built"] {
+  --kind: #0f766e;
+}
+
 .card :is(header, footer) {
   align-items: center;
   display: flex;
@@ -137,6 +197,76 @@ button:disabled {
 .card footer {
   align-items: stretch;
   border-top: 1px solid var(--st-border-color);
+}
+
+/* Play, pause and speed, for a story only. */
+
+.player {
+  border-top: 1px solid var(--st-border-color);
+  display: flex;
+  flex: none;
+  gap: 0.6rem;
+  padding: 0.75rem 1.25rem 0;
+}
+
+.player:not([hidden]) + footer {
+  border-top: 0;
+}
+
+.play,
+.play:hover:enabled {
+  background: #16283a;
+  border-color: #16283a;
+  color: #fff;
+}
+
+.play {
+  display: grid;
+  flex: none;
+  height: 2.5rem;
+  padding: 0;
+  place-items: center;
+  width: 2.75rem;
+}
+
+.play:hover {
+  filter: brightness(1.4);
+}
+
+.play svg {
+  fill: currentColor;
+  height: 1.35rem;
+  width: 1.35rem;
+}
+
+.speeds {
+  display: flex;
+  flex: 1;
+}
+
+.speeds button {
+  border-radius: 0;
+  flex: 1 1 0;
+  font-size: 0.75rem;
+  margin-left: -1px;
+  padding: 0;
+}
+
+.speeds button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.speeds button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.speeds button[aria-pressed="true"] {
+  background: #fff3c4;
+  font-weight: 700;
+}
+
+.speeds button:is(:hover, :focus-visible) {
+  z-index: 1;
 }
 
 .place {
@@ -188,6 +318,37 @@ button:disabled {
   color: var(--kind);
   font-size: 0.875rem;
   font-weight: 700;
+}
+
+.said {
+  font-size: 1.0625rem;
+}
+
+.shown {
+  margin: 0;
+}
+
+.shown dt {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin-top: 0.9rem;
+}
+
+.shown dd {
+  background: var(--st-background-color);
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+  padding: 0.45rem 0.65rem;
+}
+
+.shown mark {
+  background: #b45309;
+  color: #fff;
+  padding: 0 0.3em;
+}
+
+.card[data-refused="true"] .shown dd {
+  text-decoration: line-through;
 }
 
 .card .demo {

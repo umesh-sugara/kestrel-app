@@ -1,6 +1,7 @@
-"""The quarterly review (QBR) of one client: its content, and the Excel file. The page shows the same tables.
+"""The reports: their content, and their Excel files. The page shows the same tables.
 
-There are two of them, in two files, so that our own view cannot be sent to a client by mistake.
+For a client: the quarterly review (QBR) and the delivery performance report. For us: the internal review
+and one file with all clients. They are separate files, so that our own view cannot reach a client by mistake.
 """
 
 import io
@@ -16,12 +17,29 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from kestrel import access, config
-from kestrel.schema import ClientView, QbrCustomer, QbrInternal, Table
+from kestrel.followups import follow_ups
+from kestrel.schema import (
+    AllClients,
+    ClientView,
+    Delivery,
+    DeliveryQuarter,
+    DeliveryReport,
+    QbrCustomer,
+    QbrInternal,
+    Table,
+)
+
+type Review = QbrCustomer | QbrInternal | DeliveryReport | AllClients
 
 WARNING = "Kestrel internal. Do not send to the client."
 SAMPLE = "Our own sample layout. Kestrel's format replaces it."
-WIDTHS = (36, 22, 20, 14)  # of the columns, in letters
-INTERNAL_WIDTHS = (36, 64, 16, 16)
+WIDTHS = (36, 22, 20, 14, 18)  # of the columns, in letters
+INTERNAL_WIDTHS = {  # by sheet; only these sheets have our own view
+    "Internal": (36, 64, 16, 16),
+    "Clients": (28, 12, 16, 12, 16, 16, 12, 18, 60),
+    "Follow-ups": (28, 12, 14, 60, 64),
+    "Open deals": (28, 12, 32, 16, 18, 16, 12),
+}
 
 BLUE, GRAY, RED = "1F4A6B", "5B6B79", "C4161C"
 LINE = Border(bottom=Side(style="thin", color="CDD7DF"))
@@ -44,44 +62,103 @@ def for_us(user_id: str, account_id: str) -> QbrInternal:
     )
 
 
-def sheets(review: QbrCustomer | QbrInternal) -> dict[str, list[Table]]:
+def for_deliveries(user_id: str, account_id: str) -> DeliveryReport:
+    client = access.open_client(user_id, account_id)
+    asked = [case.opened_on for case in client.open_cases if config.REPORT_REQUEST in case.subject.lower()]
+    return DeliveryReport(
+        client=client.name,
+        owner=client.owner,
+        as_of=client.as_of,
+        quarters=_delivery_quarters(client),
+        late_cases=[case for case in client.cases if config.LATE_DELIVERY in case.subject.lower()],
+        asked_on=min(asked, default=None),
+    )
+
+
+def for_all(user_id: str) -> AllClients:
+    clients = access.list_clients(user_id)
+    as_of = clients[0].as_of if clients else config.DATA_AS_OF
+    return AllClients(owner=access.user(user_id).name, as_of=as_of, clients=clients)
+
+
+def sheets(review: Review) -> dict[str, list[Table]]:
     """All tables by the name of their sheet."""
-    if isinstance(review, QbrInternal):
-        return {"Internal": _internal_tables(review)} | sheets(review.customer)
-    return {
-        "Review": [_glance(review), _next_steps(review)],
-        "Orders": [_orders(review)],
-        "Deliveries": [_deliveries(review)],
-        "Support cases": [_cases(review)],
-    }
+    match review:
+        case QbrInternal():
+            return {"Internal": _internal_tables(review)} | sheets(review.customer)
+        case QbrCustomer():
+            return {
+                "Review": [_glance(review), _next_steps(review)],
+                "Orders": [_orders(review)],
+                "Deliveries": [_deliveries(review)],
+                "Support cases": [_cases("Support cases, open or closed in this quarter", review)],
+            }
+        case DeliveryReport():
+            return {
+                "Performance": [
+                    _punctuality(review),
+                    _by_quarter(review),
+                    _cases("Your cases about late deliveries", review),
+                ],
+                "Deliveries": [_deliveries(review)],
+            }
+        case AllClients():
+            return {
+                "Clients": [_all_clients(review)],
+                "Follow-ups": [_all_follow_ups(review)],
+                "Open deals": [_all_deals(review)],
+            }
 
 
-def file_name(review: QbrCustomer | QbrInternal) -> str:
-    customer = review.customer if isinstance(review, QbrInternal) else review
-    name = re.sub(r"[^\w ()-]+", " ", f"{customer.client} review {customer.quarter} {customer.as_of.year}")
-    kind = "INTERNAL " if isinstance(review, QbrInternal) else ""
-    return f"{kind}{' '.join(name.split())}.xlsx"
+def headline(review: Review) -> str:
+    match review:
+        case QbrInternal():
+            return headline(review.customer)
+        case QbrCustomer():
+            return f"Quarterly review: {review.client}"
+        case DeliveryReport():
+            return f"Delivery performance: {review.client}"
+        case AllClients():
+            return f"All clients of {review.owner}"
 
 
-def workbook(review: QbrCustomer | QbrInternal) -> bytes:
+def file_name(review: Review) -> str:
+    facts = _facts(review)
+    match facts:
+        case QbrCustomer():
+            name = f"{facts.client} review {facts.quarter} {facts.as_of.year}"
+        case DeliveryReport():
+            name = f"{facts.client} delivery performance {_day(facts.as_of)}"
+        case AllClients():
+            name = f"{headline(facts)} {_day(facts.as_of)}"
+    kind = "INTERNAL " if isinstance(review, QbrInternal | AllClients) else ""
+    return f"{kind}{' '.join(re.sub(r'[^\w ()-]+', ' ', name).split())}.xlsx"
+
+
+def workbook(review: Review) -> bytes:
     book = Workbook()
     book.remove(book.active)
-    customer = review.customer if isinstance(review, QbrInternal) else review
+    facts = _facts(review)
     for name, tables in sheets(review).items():
         sheet = book.create_sheet(name)
-        _set_up(sheet, INTERNAL_WIDTHS if name == "Internal" else WIDTHS)
-        _write(sheet, 1, [f"Quarterly review: {customer.client}"], Font(bold=True, size=16, color=BLUE))
-        prepared = f"Prepared by {customer.owner}, Kestrel Industrial Supplies, as of {_day(customer.as_of)}"
-        _write(sheet, 2, [prepared])
-        if name == "Internal":
+        _set_up(sheet, INTERNAL_WIDTHS.get(name, WIDTHS))
+        _write(sheet, 1, [headline(review)], Font(bold=True, size=16, color=BLUE))
+        by = f"Prepared by {facts.owner}, Kestrel Industrial Supplies"
+        _write(sheet, 2, [f"{by}, as of {_day(facts.as_of)}"])
+        if name in INTERNAL_WIDTHS:
             _write(sheet, 3, [WARNING], Font(bold=True, color=RED))
         row = 5
         for table in tables:
             row = _write_table(sheet, row, table) + 2
-    _add_chart(book["Review"], book["Orders"], len(customer.orders))
+    if isinstance(facts, QbrCustomer):
+        _add_chart(book["Review"], book["Orders"], len(facts.orders))
     file = io.BytesIO()
     book.save(file)
     return file.getvalue()
+
+
+def _facts(review: Review) -> QbrCustomer | DeliveryReport | AllClients:
+    return review.customer if isinstance(review, QbrInternal) else review
 
 
 # --- What is in the review ---
@@ -104,6 +181,20 @@ def _customer(client: ClientView) -> QbrCustomer:
         cases=cases,
         next_steps=_what_we_do(client, deliveries),
     )
+
+
+def _delivery_quarters(client: ClientView) -> list[DeliveryQuarter]:
+    """The same quarters as in the orders, and what was promised after the last of them."""
+    ends = [(quarter.quarter, quarter.ends_on) for quarter in client.orders[-config.QUARTERS_SHOWN :]]
+    if not ends:
+        return [DeliveryQuarter(name="All", deliveries=client.deliveries)]
+    start = ends[0][1] - timedelta(days=config.QUARTER_DAYS)
+    quarters = []
+    for name, end in [*ends, (f"After {ends[-1][0]}", date.max)]:
+        within = [delivery for delivery in client.deliveries if start < delivery.promised_on <= end]
+        quarters.append(DeliveryQuarter(name=name, deliveries=within))
+        start = end
+    return quarters if quarters[-1].deliveries else quarters[:-1]
 
 
 def _what_we_do(client: ClientView, deliveries: list) -> list[str]:
@@ -162,23 +253,138 @@ def _orders(review: QbrCustomer) -> Table:
     )
 
 
-def _deliveries(review: QbrCustomer) -> Table:
-    made_up = any(delivery.origin == "synthetic" for delivery in review.deliveries)
+def _promised(review: QbrCustomer | DeliveryReport) -> list[Delivery]:
+    if isinstance(review, QbrCustomer):
+        return list(review.deliveries)
+    return [delivery for quarter in review.quarters for delivery in quarter.deliveries]
+
+
+def _deliveries(review: QbrCustomer | DeliveryReport) -> Table:
+    deliveries = _promised(review)
+    made_up = any(delivery.origin == "synthetic" for delivery in deliveries)
     note = "These dates are made up for the demo." if made_up else ""
+    this_quarter = isinstance(review, QbrCustomer)
     return Table(
-        title="Deliveries of this quarter",
+        title="Deliveries of this quarter" if this_quarter else "All deliveries, the oldest first",
         headings=("Promised for", "Delivered on", "Days late"),
         rows=[
             (one.promised_on, one.delivered_on or "Not delivered yet", one.days_late(review.as_of))
-            for one in review.deliveries
+            for one in deliveries
         ],
-        note=note if review.deliveries else "No deliveries in this quarter.",
+        note=note if deliveries else f"No deliveries in this {'quarter' if this_quarter else 'time'}.",
     )
 
 
-def _cases(review: QbrCustomer) -> Table:
+def _punctuality(review: DeliveryReport) -> Table:
+    delays = [delivery.days_late(review.as_of) for delivery in _promised(review)]
+    late = [days for days in delays if days]
+    rows = [
+        ("Deliveries", len(delays)),
+        ("On time", f"{len(delays) - len(late)} of {len(delays)}"),
+        ("Late", len(late)),
+    ]
+    if late:
+        rows.append(("Days late on average, when late", round(sum(late) / len(late))))
+        rows.append(("Longest delay in days", max(late)))
+    return Table(title="Delivery performance", headings=("", "Result"), rows=rows, note=SAMPLE)
+
+
+def _by_quarter(review: DeliveryReport) -> Table:
+    rows = []
+    for quarter in review.quarters:
+        delays = [delivery.days_late(review.as_of) for delivery in quarter.deliveries]
+        late = sum(days > 0 for days in delays)
+        rows.append((quarter.name, len(delays), len(delays) - late, late, max(delays, default=0)))
     return Table(
-        title="Support cases, open or closed in this quarter",
+        title="Quarter by quarter",
+        headings=("Quarter", "Deliveries", "On time", "Late", "Longest delay in days"),
+        rows=rows,
+        note="A delivery counts in the quarter it was promised for.",
+    )
+
+
+def _all_clients(review: AllClients) -> Table:
+    rows = []
+    for client in review.clients:
+        score = client.score
+        change = score.order_change if score else None
+        rows.append(
+            (
+                client.name,
+                client.owner,
+                config.BAND_NAMES[score.band] if score else "Not scored",
+                score.points if score and score.points is not None else "No score",
+                client.orders[-1].value_lakh if client.orders else "None",
+                "Not known" if change is None else f"{change:+.0%}",
+                len(client.open_cases),
+                client.renewal_on,
+                score.next_step if score else "",
+            )
+        )
+    return Table(
+        title="Clients, the most urgent first",
+        headings=(
+            "Client",
+            "Owner",
+            "Health",
+            "Score of 100",
+            "Orders in the last quarter, ₹ lakh",
+            "Against the own average",
+            "Open cases",
+            "Contract ends on",
+            "Do next",
+        ),
+        rows=rows,
+        note="" if rows else "No clients.",
+    )
+
+
+def _all_follow_ups(review: AllClients) -> Table:
+    return Table(
+        title="Follow-ups of every client",
+        headings=("Client", "Owner", "When", "What to do", "Why"),
+        rows=[
+            (client.name, client.owner, config.DUE_NAMES[point.due], point.what, point.why)
+            for client in review.clients
+            for point in follow_ups(client)
+        ],
+        note="" if review.clients else "No clients.",
+    )
+
+
+def _all_deals(review: AllClients) -> Table:
+    """The list that a manager goes through before a forecast call."""
+    found = [(client, deal) for client in review.clients for deal in client.open_deals]
+    found.sort(key=lambda pair: pair[1].close_on)
+    late = [deal.value_lakh for _, deal in found if deal.close_on < review.as_of]
+    total = sum(deal.value_lakh for _, deal in found)
+    note = (
+        f"{len(late)} of {_count(len(found), 'open deal has', 'open deals have')} a close date in the past, "
+        f"₹{sum(late):,.0f} lakh of ₹{total:,.0f} lakh. No forecast can be right before these dates are."
+    )
+    return Table(
+        title="Open deals, close dates in the past first",
+        headings=("Client", "Owner", "Deal", "Stage", "Close date", "Days in the past", "₹ lakh"),
+        rows=[
+            (
+                client.name,
+                client.owner,
+                deal.name,
+                deal.stage,
+                deal.close_on,
+                max(0, (review.as_of - deal.close_on).days),
+                deal.value_lakh,
+            )
+            for client, deal in found
+        ],
+        note=(note if late else "No close date is in the past.") if found else "No open deals.",
+    )
+
+
+def _cases(title: str, review: QbrCustomer | DeliveryReport) -> Table:
+    cases = review.cases if isinstance(review, QbrCustomer) else review.late_cases
+    return Table(
+        title=title,
         headings=("Case", "Opened on", "Closed on", "Days open"),
         rows=[
             (
@@ -187,9 +393,9 @@ def _cases(review: QbrCustomer) -> Table:
                 case.closed_on or "Open",
                 ((case.closed_on or review.as_of) - case.opened_on).days,
             )
-            for case in review.cases
+            for case in cases
         ],
-        note="" if review.cases else "No support cases.",
+        note="" if cases else "No support cases.",
     )
 
 

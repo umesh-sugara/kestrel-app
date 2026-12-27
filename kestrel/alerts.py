@@ -38,7 +38,8 @@ def _alert(client: ClientView, user_id: str) -> Alert:
         band=score.band,
         reasons=reasons,
         next_step=score.next_step,
-        handled=handled,
+        # An email can be passed on, so what somebody wrote stays on the page of the client.
+        handled=handled and handled.model_copy(update={"note": ""}),
         quiet_until=quiet_until,
     )
 

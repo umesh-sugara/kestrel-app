@@ -32,7 +32,7 @@ def moments(found: Evaluation) -> Table:
                 "Before the pilot",
                 "Ten test cases that we agree on with Kestrel, and the score on two years of history",
             ),
-            ("In the pilot", "The limits on the page “What's next”"),
+            ("In the pilot", "The limits on the page “The case”"),
         ),
     )
 
@@ -101,7 +101,7 @@ def matrix(found: Evaluation, passed: str) -> Table:
             (
                 "Alerts are wrong, or nobody uses them",
                 "The answers to alerts, and who opens the app",
-                "The limits on “What's next”",
+                "The limits on “The case”",
                 f"{OPEN} the pilot",
             ),
         ),

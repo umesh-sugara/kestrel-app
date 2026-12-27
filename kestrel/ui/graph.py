@@ -44,6 +44,28 @@ class Line:
     costs: bool = False  # it takes points or lowers the health
 
 
+def show_client_graph(clients: list[ClientView]) -> None:
+    """The user picks one of the own clients, and sees its graph."""
+    if not clients:
+        st.markdown("You have no clients yet.")
+        return
+    st.markdown(
+        "Every record names its client. Each part of the score and each sign names the records it comes "
+        "from. These links make the graph."
+    )
+    names = {client.account_id: client for client in clients}
+    chosen = st.selectbox("Client", names, format_func=lambda account_id: names[account_id].name, width=360)
+    client = names[chosen]
+    if not client.result:
+        st.info("There is no scan of this client yet, so the graph has only its records.")
+    show_graph(client)
+    st.caption(
+        "Drawn from the links in the records and in the saved scan, each time the page opens. Code makes the "
+        "links. AI has to name the record of each sign and copy its words. There is no graph database: "
+        "nothing here needs one yet."
+    )
+
+
 def show_graph(client: ClientView) -> None:
     css, js = (HERE.joinpath(f"graph.{kind}").read_text(encoding="utf-8") for kind in ("css", "js"))
     graph = st.components.v2.component(

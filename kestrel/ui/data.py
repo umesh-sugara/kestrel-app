@@ -1,12 +1,13 @@
 """Page: which records there are on each platform, and how they come together for one client."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 
 import streamlit as st
 
-from kestrel import access, config
-from kestrel.schema import ClientView, Record, Role, SignalKind, Table, User
-from kestrel.ui import graph, parts
+from kestrel import access
+from kestrel.schema import ClientView, Record, Role, Table, User
+from kestrel.ui import graph, parts, tables
+from kestrel.ui.tables import origin, show_rows
 
 SALESFORCE, QUOTING, OUTLOOK = graph.PLATFORMS
 SLACK, ENTRA = "Slack", "Microsoft Entra ID"
@@ -67,18 +68,6 @@ def overview(records: dict[str, list[Record]]) -> Table:
     )
 
 
-def origin(*records: Record) -> str:
-    kinds = {record.origin for record in records}
-    return config.ORIGIN_NAMES[kinds.pop()] if len(kinds) == 1 else "Partly made up"
-
-
-def show_rows(title: str, headings: tuple[str, ...], rows: Iterable[tuple], nothing: str, note="") -> None:
-    if rows := list(rows):
-        parts.show_table(Table(title=title, headings=(*headings, "Origin"), rows=rows, note=note))
-    else:
-        st.markdown(nothing)
-
-
 def show_salesforce(clients: list[ClientView]) -> None:
     show_rows(
         "Clients",
@@ -87,16 +76,7 @@ def show_salesforce(clients: list[ClientView]) -> None:
         "You have no clients yet.",
         "For the end of the contract the case gives only the month. We took its last day.",
     )
-    show_rows(
-        "Open deals",
-        ("Client", "Deal", "Stage", "Close date", "₹ lakh"),
-        (
-            (one.name, deal.name, deal.stage, deal.close_on, deal.value_lakh, origin(deal))
-            for one in clients
-            for deal in one.open_deals
-        ),
-        "No deal of your clients is open.",
-    )
+    tables.show_deals(clients)
     show_rows(
         "Support cases",
         ("Client", "Case", "Opened", "State"),
@@ -113,38 +93,11 @@ def show_salesforce(clients: list[ClientView]) -> None:
         ),
         "There are no support cases of your clients.",
     )
-    show_texts("Notes of calls", clients, "call", "No call with your clients is logged.")
-
-
-def show_texts(title: str, clients: list[ClientView], kind: str, nothing: str, note: str = "") -> None:
-    show_rows(
-        title,
-        ("Client", "Day", "What AI found in it"),
-        (
-            (one.name, text.happened_on, found_in(one, text.activity_id), origin(text))
-            for one in clients
-            for text in one.logged
-            if text.kind == kind
-        ),
-        nothing,
-        "The full text is not shown, because it can hold private details. "
-        f"These are the words that AI copied from it.{note}",
-    )
-
-
-def found_in(client: ClientView, record_id: str) -> str:
-    if not client.was_read:
-        return "AI has not read it"
-    signals = [signal for signal in client.result.signals if signal.source_id == record_id]
-    words = [f"“{one.quote}”" for one in signals if one.kind is not SignalKind.INSTRUCTION_TO_AI]
-    if len(words) < len(signals):
-        words.append("One sentence tries to give orders to AI. It was ignored.")
-    return " ".join(words) or "Nothing to report"
+    tables.show_calls(clients)
 
 
 def show_quoting_tool(clients: list[ClientView]) -> None:
-    quarters = sorted({(row.ends_on, row.quarter) for one in clients for row in one.orders})
-    values = {(one.account_id, row.ends_on): row.value_lakh for one in clients for row in one.orders}
+    quarters, values = tables.quarters_of(clients), tables.values_of(clients)
     show_rows(
         "Orders per quarter",
         ("Client", *(f"{quarter}, to {ends_on:%b %Y}" for ends_on, quarter in quarters)),
@@ -172,16 +125,6 @@ def show_quoting_tool(clients: list[ClientView]) -> None:
         "There are no deliveries to your clients.",
         "The case has no delivery dates. We made them up to show what late deliveries look like. "
         "They change no score.",
-    )
-
-
-def show_outlook(clients: list[ClientView]) -> None:
-    show_texts(
-        "Emails",
-        clients,
-        "email",
-        "No email of your clients is logged.",
-        " The case gives the email as logged in Salesforce, without a day. We chose the day.",
     )
 
 
@@ -213,7 +156,7 @@ def area_of(user: User) -> str:
 SHOW: dict[str, Callable[[list[ClientView]], None]] = {
     SALESFORCE: show_salesforce,
     QUOTING: show_quoting_tool,
-    OUTLOOK: show_outlook,
+    OUTLOOK: tables.show_emails,
     SLACK: show_slack,
     ENTRA: show_entra,
 }
@@ -236,28 +179,6 @@ def show_platforms(clients: list[ClientView]) -> None:
             SHOW[name](clients)
 
 
-def show_client_graph(clients: list[ClientView]) -> None:
-    st.subheader("Knowledge graph: how it comes together")
-    if not clients:
-        st.markdown("You have no clients yet.")
-        return
-    st.markdown(
-        "Every record names its client. Each part of the score and each sign names the records it comes "
-        "from. These links make the graph."
-    )
-    names = {client.account_id: client for client in clients}
-    chosen = st.selectbox("Client", names, format_func=lambda account_id: names[account_id].name, width=360)
-    client = names[chosen]
-    if not client.result:
-        st.info("There is no scan of this client yet, so the graph has only its records.")
-    graph.show_graph(client)
-    st.caption(
-        "Drawn from the links in the records and in the saved scan, each time the page opens. Code makes the "
-        "links. AI has to name the record of each sign and copy its words. There is no graph database: "
-        "nothing here needs one yet."
-    )
-
-
 def show_page() -> None:
     st.title("The data behind the health")
     st.markdown(
@@ -266,7 +187,8 @@ def show_page() -> None:
     )
     clients = access.list_clients(parts.signed_in_user().user_id)
     show_platforms(clients)
-    show_client_graph(clients)
+    st.subheader("Knowledge graph: how it comes together")
+    graph.show_client_graph(clients)
 
 
 show_page()

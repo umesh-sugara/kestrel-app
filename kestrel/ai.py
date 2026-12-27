@@ -196,6 +196,28 @@ class Assistant:
         raise NotAnswered
 
 
+class Prepared(Assistant):
+    """Gives answers that are already there and calls nobody: those of a saved scan, or of an example."""
+
+    def __init__(self, account_id: str, answers: Mapping[Step, Record]):
+        super().__init__(account_id, Providers())
+        self._answers = answers
+
+    def ask[Answer: Record](
+        self,
+        step: Step,
+        data: object,
+        answer_type: type[Answer],
+        tools: Mapping[str, object] | None = None,
+    ) -> Answer:
+        if _has_contact([data, tools or {}]):
+            self._stop(step, StepState.BLOCKED)
+        if step not in self._answers:
+            self._stop(step, StepState.NOT_READY)
+        self.steps[step] = StepState.RAN
+        return self._answers[step]
+
+
 def _has_required_options(provider: Provider) -> bool:
     given = provider.options.get("provider", {})
     return all(

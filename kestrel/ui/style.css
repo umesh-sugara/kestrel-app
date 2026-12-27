@@ -1,33 +1,80 @@
 /* The look of the HTML that our pages make. Health colors arrive as --health from parts.py.
    Quiet text and lines are made from the text color, so the theme in .streamlit/config.toml decides them. */
 
-/* Our own line on top replaces the empty bar of Streamlit, which would cover it. */
+/* Our own two lines on top replace the empty bar of Streamlit, which would cover them. They reach to both
+   edges of the window: the shadow paints them wider than the page, and the clip cuts it above and below. */
 
 .stAppHeader {
   display: none;
 }
 
 .stMainBlockContainer {
-  max-width: 1240px;
-  padding-top: 1.25rem;
-  padding-bottom: 3rem;
+  max-width: 1320px;
+  padding: 0 1.5rem 3rem;
 }
 
 .st-key-frame {
-  border-bottom: 2px solid currentColor;
-  padding-bottom: 0.5rem;
   margin-bottom: 0.75rem;
-}
-
-.k-brand {
-  font-family: Bahnschrift, "DIN Alternate", sans-serif;
-  font-size: 1.125rem;
-  font-weight: 600;
-  margin: 0;
 }
 
 .st-key-frame p {
   margin: 0;
+}
+
+.st-key-brand,
+.st-key-menu {
+  clip-path: inset(0 -100vmax);
+}
+
+.st-key-brand {
+  background: #16283a;
+  box-shadow: 0 0 0 100vmax #16283a;
+  color: #fff;
+  padding: 0.55rem 0;
+}
+
+.st-key-menu {
+  background: #fff;
+  border-bottom: 1px solid #cdd7df;
+  box-shadow: 0 0 0 100vmax #fff;
+  gap: 0 1.5rem;
+}
+
+.k-brand {
+  font-family: Bahnschrift, "DIN Alternate", sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.k-end {
+  text-align: right;
+}
+
+.st-key-sign_out button {
+  background: transparent;
+  border-color: rgb(255 255 255 / 45%);
+  color: #fff;
+}
+
+.st-key-menu .stElementContainer {
+  margin: 0;
+}
+
+.st-key-menu .stPageLink a {
+  border-bottom: 3px solid transparent;
+  background: transparent !important;
+  border-radius: 0;
+  margin: 0;
+  padding: 0.4rem 0;
+  text-decoration: none;
+}
+
+.st-key-menu .stPageLink a:hover {
+  border-bottom-color: #cdd7df;
+}
+
+.st-key-menu .st-key-here a {
+  border-bottom-color: #1f4a6b;
 }
 
 .stMainBlockContainer h1 {
@@ -84,84 +131,62 @@
   white-space: nowrap;
 }
 
-/* All orders as one bar, cut by health. The text under it is also the key to the colors. */
+/* The numbers on top of the clients. The chosen one is filled like a health plate. */
 
-.k-share {
-  display: flex;
-  gap: 2px;
-  height: 22px;
+.st-key-plates {
+  --health: #16283a;
+  --on-health: #ffffff;
 }
 
-.k-share span {
-  background: var(--health);
-  min-width: 6px;
+.st-key-plates > * {
+  flex: 1 1 9rem;
 }
 
-.k-share span:first-child {
-  border-radius: 4px 0 0 4px;
-}
-
-.k-share span:last-child {
-  border-radius: 0 4px 4px 0;
-}
-
-.k-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.75rem;
-  margin-top: 0.5rem !important;
-}
-
-.k-key li {
-  align-items: baseline;
-  display: flex;
-  gap: 0.4rem;
-  list-style: none;
-  margin: 0;
-}
-
-.k-dot {
-  background: var(--health);
-  border-radius: 2px;
-  display: inline-block;
-  height: 0.7rem;
-  width: 0.7rem;
-}
-
-/* A card: the plate on top, then the story of one client. */
-
-[class*="st-key-card_"] {
+.st-key-plates button {
   background: #fff;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 4px;
-  gap: 0;
-  overflow: hidden;
-  padding-bottom: 1rem;
+  border: 1px solid #cdd7df;
+  border-left: 8px solid var(--health);
+  justify-content: flex-start;
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+  width: 100%;
 }
 
-[class*="st-key-card_"] .stPageLink {
-  padding: 0.75rem 1rem 0;
+.st-key-plates button div {
+  justify-content: flex-start;
+  width: 100%;
 }
 
-.k-story {
-  display: grid;
-  gap: 0.9rem 1.5rem;
-  padding: 0.9rem 1rem 0;
+.st-key-plates button:hover:enabled {
+  border-color: var(--health);
 }
 
-.k-story h3 {
-  font-size: 1.375rem;
-  line-height: 1.2;
+.st-key-plates button[kind="secondary"]:hover:enabled {
+  color: inherit;
 }
 
-@container (min-width: 520px) {
-  .k-story {
-    grid-template-columns: minmax(200px, 2fr) 3fr;
-  }
+.st-key-plates button:disabled {
+  background: transparent;
+  opacity: 0.6;
+}
 
-  .k-story > .k-wide {
-    grid-column: 1 / -1;
-  }
+.st-key-plates button[kind="primary"] {
+  background: var(--health);
+  border-color: var(--health);
+  color: var(--on-health);
+}
+
+.st-key-plates strong {
+  display: block;
+  font-family: Bahnschrift, "DIN Alternate", sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.st-key-plates p > span {
+  display: block;
+  opacity: 0.8;
 }
 
 .k-reasons li {
@@ -218,21 +243,16 @@
   right: 0;
 }
 
-.k-values {
-  display: grid;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  gap: 0 6px;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  text-align: center;
-}
-
 .k-records li {
   grid-template-columns: 3.5rem 1fr;
 }
 
-.k-records b {
+.k-due li {
+  grid-template-columns: 6rem 1fr;
+}
+
+.k-records b,
+.k-due b {
   text-align: left;
 }
 
@@ -291,50 +311,177 @@
   }
 }
 
-/* One client per line, for everybody who does not need action now. */
+/* The table of clients. Each row is a button: the real one lies over the row and shows only its focus. */
 
-[class*="st-key-row_"] {
+[class*="st-key-table_"] {
   background: #fff;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border: 1px solid #cdd7df;
   border-radius: 4px;
-  padding: 0.65rem 1rem;
+  overflow: hidden;
+}
+
+[class*="st-key-line_"] {
+  border-top: 1px solid #cdd7df;
+}
+
+[class*="st-key-click_"] {
+  position: relative;
+}
+
+[class*="st-key-click_"]:hover {
+  background: #f4f7f9;
+}
+
+[class*="st-key-click_"] > [class*="st-key-open_"] {
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+
+[class*="st-key-open_"] * {
+  height: 100%;
+  width: 100%;
+}
+
+[class*="st-key-open_"] button {
+  background: transparent;
+  border: 0;
+  color: transparent;
+}
+
+[class*="st-key-open_"] button:focus-visible {
+  box-shadow: inset 0 0 0 3px #1f4a6b;
+}
+
+.k-head {
+  display: none;
 }
 
 .k-row {
-  align-items: center;
+  border-left: 8px solid var(--health);
   display: grid;
-  gap: 0.35rem 1.25rem;
+  gap: 0.6rem 1rem;
   grid-template-columns: 1fr 1fr;
+  padding: 0.7rem 2.5rem 0.7rem 0.75rem;
+  position: relative;
 }
 
 .k-row h3 {
   font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.k-row .k-label {
+  color: color-mix(in srgb, currentColor 72%, transparent);
+  display: block;
+  font-size: 0.875rem;
+}
+
+.k-row .k-quiet {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.k-row .k-client,
+.k-row .k-wide,
+.k-row .k-orders {
+  grid-column: 1 / -1;
+}
+
+.k-row .k-orders {
+  align-items: center;
+  display: grid;
+  gap: 0 0.75rem;
+  grid-template-columns: 4.5rem 1fr;
+}
+
+.k-row .k-orders .k-label {
+  grid-column: 1 / -1;
 }
 
 .k-row .k-columns {
   gap: 0 3px;
-  height: 34px;
-  max-width: 7rem;
+  height: 38px;
 }
 
-.k-row > .k-wide {
-  grid-column: 1 / -1;
+/* The arrow at the end of a row. It turns when the row is open. */
+
+.k-row::after {
+  border-bottom: 2.5px solid currentColor;
+  border-right: 2.5px solid currentColor;
+  content: "";
+  height: 0.5rem;
+  position: absolute;
+  right: 1.1rem;
+  top: 1.1rem;
+  transform: rotate(45deg);
+  width: 0.5rem;
 }
 
-@container (min-width: 680px) {
+.k-row.k-is-open::after {
+  transform: translateY(0.25rem) rotate(225deg);
+}
+
+[class*="st-key-detail_"] {
+  background: #f4f7f9;
+  border-top: 1px solid #cdd7df;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+@container (min-width: 960px) {
+  .k-head,
   .k-row {
-    grid-template-columns: 8.25rem 1fr 4rem 9.5rem;
-  }
-}
-
-@container (min-width: 900px) {
-  .k-row {
-    grid-template-columns: 8.25rem 12.5rem 4rem 9.5rem 1fr;
+    align-items: center;
+    display: grid;
+    gap: 0 1rem;
+    padding: 0.6rem 2.5rem 0.6rem 0.75rem;
   }
 
-  .k-row > .k-wide {
+  .k-head {
+    border-left: 8px solid transparent;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .k-row .k-client,
+  .k-row .k-wide,
+  .k-row .k-orders {
     grid-column: auto;
   }
+
+  .k-row::after {
+    top: calc(50% - 0.35rem);
+  }
+
+  .k-row .k-label {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  .st-key-table_clients :is(.k-head, .k-row) {
+    grid-template-columns: 7.75rem minmax(11rem, 1.2fr) 15rem 2.75rem 3rem 6.25rem minmax(12rem, 1.5fr);
+  }
+
+  .st-key-table_alerts :is(.k-head, .k-row) {
+    grid-template-columns: 7.75rem 1fr 1.2fr 1.4fr;
+  }
+
+  .st-key-table_handled :is(.k-head, .k-row) {
+    grid-template-columns: 7.75rem 1fr 2.6fr;
+  }
+
+  :is(.k-head, .k-row) .k-number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
+
+.k-letter-head {
+  border-left: 3px solid #1f4a6b;
+  padding-left: 0.75rem;
 }
 
 /* The three parts of a score, each as a filled track. */
@@ -380,6 +527,38 @@
   padding: clamp(1rem, 4vw, 2.5rem);
 }
 
+/* The case: a card for each criterion, and a white sheet under each open question. */
+
+[class*="st-key-paper_asked_"] {
+  gap: 0.25rem;
+  height: 100%;
+  padding: 1.25rem 1.5rem;
+}
+
+.st-key-paper_wide {
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 1rem;
+}
+
+.st-key-paper_wide img {
+  min-width: 40rem;
+}
+
+.k-asked {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+[class*="st-key-topics_"] {
+  gap: 0.6rem;
+}
+
+[class*="st-key-topics_"] details {
+  background: #fff;
+}
+
 .k-sheet {
   overflow-x: auto;
 }
@@ -420,16 +599,7 @@
   padding-right: 0;
 }
 
-/* The alert email, and what people did about a client. */
-
-.k-alert {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.k-alert h3 {
-  font-size: 1.25rem;
-}
+/* A list with a line between its points. */
 
 .k-lines li {
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
@@ -466,32 +636,52 @@
   text-align: right;
 }
 
-/* A phone: title and "Sign out" on one line, the name below the title, then the menu. */
+/* One client on its way through the scan: the time, the step, and what happened. */
+
+.st-key-run_now {
+  background: #fff;
+  border-left: 6px solid var(--st-primary-color, #1f4a6b);
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.k-stop {
+  margin: 0;
+  max-width: 90ch;
+  padding-left: 4rem;
+  position: relative;
+}
+
+.k-stop span {
+  font-variant-numeric: tabular-nums;
+  left: 0;
+  opacity: 0.75;
+  position: absolute;
+  text-align: right;
+  width: 3.25rem;
+}
+
+/* A phone: the name of the user goes below the title, "Sign out" stays beside both. */
 @media (max-width: 640px) {
   .stMainBlockContainer h1 {
     font-size: 1.75rem;
   }
 
-  .st-key-frame {
+  .st-key-brand {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 0 0.75rem;
   }
 
-  .st-key-frame > * {
+  .st-key-brand > * {
     grid-column: 1;
     width: auto;
   }
 
-  .st-key-frame > .st-key-sign_out {
+  .st-key-brand > .st-key-sign_out {
     grid-column: 2;
     grid-row: 1 / 3;
-  }
-
-  .st-key-frame > :has(.st-key-menu) {
-    grid-column: 1 / 3;
-    grid-row: 3;
-    margin-top: 0.5rem;
   }
 
   .k-end {

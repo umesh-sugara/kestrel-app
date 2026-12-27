@@ -1,4 +1,4 @@
-"""The quarterly review: two files from the same tables, and nothing of our own view in the client's one."""
+"""The reports: Excel files from the same tables as the page, and none of our own view in a client's one."""
 
 import io
 import re
@@ -9,7 +9,7 @@ import pytest
 from openpyxl import load_workbook
 
 from kestrel import access, config, qbr, scan, store
-from kestrel.schema import Band, Brief, BriefPoint, Case, EmailDraft, QbrCustomer, Signal
+from kestrel.schema import Band, Brief, BriefPoint, Case, DeliveryReport, EmailDraft, QbrCustomer, Signal
 
 TODAY = date(2026, 12, 1)
 
@@ -178,14 +178,14 @@ def test_the_internal_file_works_for_a_client_that_was_not_scored(scanned):
 # --- Who may have it ---
 
 
-@pytest.mark.parametrize("make", [qbr.for_client, qbr.for_us])
+@pytest.mark.parametrize("make", [qbr.for_client, qbr.for_us, qbr.for_deliveries])
 def test_nobody_gets_the_file_of_a_client_they_may_not_see(make):
     for user_id, account_id in (("shah", "godavari"), ("kapoor", "godavari"), ("nair", "deccan")):
         with pytest.raises(access.AccessDenied):
             make(user_id, account_id)
 
 
-@pytest.mark.parametrize("make", [qbr.for_client, qbr.for_us])
+@pytest.mark.parametrize("make", [qbr.for_client, qbr.for_us, qbr.for_deliveries])
 def test_an_admin_gets_the_same_files_as_the_rep(make):
     assert cells(make("admin", "deccan")) == cells(make("shah", "deccan"))
 
@@ -225,3 +225,107 @@ def test_the_file_name_is_safe(monkeypatch):
     accounts["deccan"] = accounts["deccan"].model_copy(update={"name": 'Deccan / Steel: "Fab" ..\\x'})
     monkeypatch.setattr(store, "accounts", lambda: accounts)
     assert re.fullmatch(r"[\w ()-]+\.xlsx", qbr.file_name(qbr.for_client("shah", "deccan")))
+
+
+# --- The delivery performance report ---
+
+
+def test_the_delivery_report_counts_what_was_late_quarter_by_quarter():
+    report = qbr.for_deliveries("shah", "deccan")
+    shown = rows(report, "Performance")
+    assert ["On time", "2 of 7"] in shown
+    assert ["Late", 5] in shown
+    assert ["Days late on average, when late", 8] in shown
+    assert ["Longest delay in days", 12] in shown
+    assert ["Q1", 1, 1, 0, 0] in shown
+    assert ["Q4", 4, 0, 4, 12] in shown
+    assert len([row for row in rows(report, "Deliveries") if row and isinstance(row[-1], int)]) == 7
+
+
+def test_the_delivery_report_names_the_cases_about_late_deliveries_only():
+    shown = " ".join(cells(qbr.for_deliveries("shah", "deccan")))
+    assert "order 7731" in shown and "order 7802" in shown
+    assert "Invoice dispute" not in shown and "Request for" not in shown
+
+
+def test_the_delivery_report_knows_that_the_client_asked_for_it(monkeypatch):
+    assert qbr.for_deliveries("shah", "deccan").asked_on == date(2026, 11, 26)
+    assert qbr.for_deliveries("shah", "narmada").asked_on is None
+    with_cases(monkeypatch, ("Request for delivery performance report", date(2026, 11, 26), TODAY))
+    assert qbr.for_deliveries("shah", "deccan").asked_on is None  # answered
+
+
+def test_a_delivery_before_the_first_or_after_the_last_quarter(monkeypatch):
+    real = store.account_data
+
+    def with_deliveries(*of):
+        data = real(*of)
+        one = data.deliveries[0]
+        days = (date(2025, 6, 1), date(2025, 12, 5), date(2026, 12, 1))
+        moved = [one.model_copy(update={"promised_on": day, "delivered_on": day}) for day in days]
+        return data.model_copy(update={"deliveries": tuple(moved)})
+
+    monkeypatch.setattr(store, "account_data", with_deliveries)
+    quarters = qbr.for_deliveries("shah", "deccan").quarters
+    assert [(one.name, len(one.deliveries)) for one in quarters] == [
+        ("Q1", 1),
+        ("Q2", 0),
+        ("Q3", 0),
+        ("Q4", 0),
+        ("After Q4", 1),
+    ]
+
+
+def test_the_delivery_report_has_nothing_of_our_own_view(scanned):
+    store.save_scan(poisoned(scanned, "deccan"))
+    inside = " ".join(cells(qbr.for_deliveries("shah", "deccan"))).lower()
+    for word in ("surgery", "danger", "score", "health", "second supplier", "internal", "annual contract"):
+        assert word not in inside
+    assert not {"score", "band", "signals", "brief", "open_deals"} & set(DeliveryReport.model_fields)
+
+
+def test_a_client_without_deliveries_or_orders_still_gets_a_delivery_report(monkeypatch):
+    empty = store.account_data("deccan", TODAY).model_copy(update={"orders": (), "deliveries": ()})
+    monkeypatch.setattr(store, "account_data", lambda *of: empty)
+    assert "No deliveries in this time" in " ".join(cells(qbr.for_deliveries("shah", "deccan")))
+
+
+# --- One file with all clients of a user ---
+
+
+@pytest.mark.parametrize("user_id", ["shah", "kapoor", "menon", "admin"])
+def test_the_file_of_all_clients_has_the_own_clients_only_with_the_most_urgent_first(user_id):
+    own = [client.name for client in access.list_clients(user_id)]
+    names = [account.name for account in store.accounts().values()]
+    review = qbr.for_all(user_id)
+    assert [row[0] for row in rows(review, "Clients") if row and row[0] in names] == own
+    inside = " ".join(cells(review))
+    assert [name for name in names if name in inside and name not in own] == []
+    assert qbr.WARNING in inside and qbr.file_name(review).startswith("INTERNAL ")
+
+
+def test_the_file_of_all_clients_puts_deals_with_a_past_close_date_first():
+    shown = rows(qbr.for_all("menon"), "Open deals")
+    days = [row[5] for row in shown if len(row) == 7 and isinstance(row[5], int)]
+    assert days == [62, 31, 1, 0, 0]
+    note = shown[-1][0]
+    assert "3 of 5 open deals" in note and "₹120 lakh of ₹143 lakh" in note
+
+
+def test_the_file_of_all_clients_says_how_orders_stand_against_the_own_average():
+    [deccan] = [row for row in rows(qbr.for_all("menon"), "Clients") if row and "Deccan" in str(row[0])]
+    assert deccan[2:7] == ["Danger", 10, 21, "-42%", 5]
+
+
+def test_the_file_of_all_clients_works_without_a_score_a_deal_or_a_client(monkeypatch, scanned):
+    store.save_scan(scanned.model_copy(update={"results": ()}))
+    assert "Not scored" in " ".join(cells(qbr.for_all("shah")))
+    monkeypatch.setattr(access, "list_clients", lambda user_id: [])
+    assert "No clients" in " ".join(cells(qbr.for_all("shah")))
+
+
+def test_every_file_name_is_safe_and_different():
+    made = (qbr.for_client, qbr.for_us, qbr.for_deliveries)
+    names = [qbr.file_name(make("shah", "deccan")) for make in made] + [qbr.file_name(qbr.for_all("shah"))]
+    assert len(set(names)) == 4
+    assert all(re.fullmatch(r"[\w ()-]+\.xlsx", name) for name in names)

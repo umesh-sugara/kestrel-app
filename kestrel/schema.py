@@ -460,6 +460,41 @@ class ClientView(Record):
         return tuple(sorted(words, key=lambda signal: signal.seen_on, reverse=True))
 
 
+class DueIn(StrEnum):
+    """How soon, the most urgent first."""
+
+    WEEK = "week"
+    MONTH = "month"
+    KEEP = "keep"
+
+
+class FollowUp(Record):
+    """One thing to do for a client, and the record or the words that it comes from."""
+
+    due: DueIn
+    what: str
+    why: str
+
+
+class Stop(Record):
+    """What happened to one client in one step of the flow chart."""
+
+    step: str  # the name of the step in the chart
+    said: str
+    shown: tuple[tuple[str, str], ...] = ()  # a label, and the words or numbers as they are at this step
+    carries: str = ""  # what goes on from here, in a few words
+
+
+class Story(Record):
+    """One example on its way through the flow chart."""
+
+    key: str
+    title: str
+    about: str
+    criterion: str  # what the case study looks for, and this example shows
+    stops: tuple[Stop, ...]
+
+
 class Alert(Record):
     """One client in the alert email. It has no field for words from a note, because emails get passed on."""
 
@@ -508,8 +543,43 @@ class QbrInternal(Record):
     open_deals: tuple[Opportunity, ...]
 
 
+class DeliveryQuarter(Record):
+    name: str
+    deliveries: tuple[Delivery, ...]  # promised for this quarter
+
+
+class DeliveryReport(Record):
+    """How punctual the deliveries to one client were, for the client. It has no field for our own view."""
+
+    client: str
+    owner: str
+    as_of: date
+    quarters: tuple[DeliveryQuarter, ...]
+    late_cases: tuple[Case, ...]
+    asked_on: date | None  # when the client asked for this report, while that case is still open
+
+
+class AllClients(Record):
+    """All clients of one user, with everything that stays at Kestrel."""
+
+    owner: str
+    as_of: date
+    clients: tuple[ClientView, ...]
+
+
+class Worth(Record):
+    """What the solution brings in one year, in lakh rupees. Saved time is not cash, so nothing adds up."""
+
+    orders_kept_lakh: float
+    margin_kept_lakh: float
+    time_today_lakh: float  # what preparing and reporting costs now
+    hours_saved_per_week: float  # for each rep, on average over all reps
+    time_saved_lakh: float
+    share_that_pays: float | None  # so much of the lost orders has to stay to pay for running it
+
+
 class Table(Record):
-    """One table on a page. The tables of the quarterly review are also in its Excel file."""
+    """One table on a page. The tables of a report are also in its Excel file."""
 
     title: str
     headings: tuple[str, ...]

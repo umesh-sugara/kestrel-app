@@ -2,7 +2,9 @@
 
 import argparse
 import sys
+from collections.abc import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from kestrel import access, agents, ai, config, evaluation, health, privacy, store
@@ -11,17 +13,44 @@ from kestrel.schema import (
     AccountResult,
     Brief,
     CallResult,
+    CheckerAnswer,
     Evaluation,
+    InvestigatorAnswer,
     ProviderState,
+    Record,
     ScanError,
     ScanReport,
     ScanRun,
     Signal,
+    SignalAnswer,
+    Statement,
+    Step,
+    StepState,
+    Verdict,
 )
 
 
 class NotStarted(Exception):
     """A source file is wrong. The message names the place, and the last good scan stays."""
+
+
+@dataclass(frozen=True)
+class Stand:
+    """What is known about a client after one step of the scan."""
+
+    after: Step | None  # None at the start, when only the numbers are known, and at the end
+    result: AccountResult
+    causes: tuple[Statement, ...] = ()
+
+
+@dataclass(frozen=True)
+class TryOut:
+    """One client on its way through the scan while somebody looks on. It holds full texts: not for pages."""
+
+    data: AccountData
+    as_of: date
+    assistant: ai.Assistant
+    is_live: bool  # False: no AI service is ready, so the answers of AI are those of the saved scan
 
 
 def run(as_of: date = config.DATA_AS_OF, save: bool = True) -> ScanRun:
@@ -62,6 +91,50 @@ def start(user_id: str) -> ScanReport:
         raise NotStarted(str(error)) from None
 
 
+def try_out(user_id: str, account_id: str) -> TryOut:
+    """The same steps for one client that this user may see. Nothing is saved."""
+    client = access.open_client(user_id, account_id)
+    data, providers = store.account_data(account_id, client.as_of), ai.Providers()
+    is_live = bool(providers.available())
+    if is_live:
+        assistant = ai.Assistant(account_id, providers)
+    else:
+        assistant = ai.Prepared(account_id, _saved_answers(client.result, data) if client.result else {})
+    return TryOut(data, client.as_of, assistant, is_live)
+
+
+def _saved_answers(result: AccountResult, data: AccountData) -> Mapping[Step, Record]:
+    """What AI said in a saved scan, in the form in which it gave it, so that all checks run on it again."""
+    if result.steps.get(Step.SIGNAL) is not StepState.RAN:
+        return {}
+    texts = {row.activity_id: row.body for row in data.activities}
+    texts |= {row.case_id: row.subject for row in data.cases}
+    signals = [
+        {
+            "kind": signal.kind,
+            "source_id": signal.source_id,
+            # Words that nobody may read were not saved. The whole text stands in and is hidden again.
+            "quote": privacy.clean(texts.get(signal.source_id, ""))
+            if signal.quote in (privacy.HIDDEN, privacy.NOT_SHOWN)
+            else signal.quote,
+            "has_personal_details": signal.has_personal_details,
+        }
+        for signal in result.signals
+    ]
+    answers = {Step.SIGNAL: SignalAnswer(signals=signals)}
+    if result.brief:
+        agreed = [
+            Verdict(number=number, reason="Agreed in the saved scan", supported=True)
+            for number in range(1, len(result.brief.points) + 2)
+        ]
+        answers |= {
+            Step.INVESTIGATOR: InvestigatorAnswer(causes=()),  # they are not saved
+            Step.WRITER: result.brief,
+            Step.CHECKER: CheckerAnswer(verdicts=agreed),
+        }
+    return answers
+
+
 def will_save(user_id: str) -> bool:
     access.check_admin(user_id)
     saved = store.latest_scan()
@@ -97,32 +170,50 @@ def _client(assistant: ai.Assistant, as_of: date) -> tuple[AccountResult | None,
 
 
 def _with_ai(assistant: ai.Assistant, data: AccountData, as_of: date) -> AccountResult:
-    """The four steps in their order. The first one without an answer ends them, and what is there is kept."""
-    signals, brief = [], None
+    *_, last = way(assistant, data, as_of)
+    return last.result
+
+
+def way(assistant: ai.Assistant, data: AccountData, as_of: date) -> Iterator[Stand]:
+    """One client through the four AI steps and all checks, for the nightly scan and for a try-out alike.
+
+    The first step without an answer ends the way, and what is there by then is kept.
+    """
+
+    def stand(
+        brief: Brief | None = None, causes: Iterable[Statement] = (), after: Step | None = None
+    ) -> Stand:
+        result = AccountResult(
+            account_id=data.account.account_id,
+            score=score,
+            signals=signals,
+            brief=brief,
+            steps=assistant.steps,
+            dropped=assistant.dropped,
+        )
+        return Stand(after, result.model_copy(deep=True), tuple(causes))
+
+    signals, brief, score = [], None, health.score(data, (), as_of)
+    yield stand()
     try:
         signals = [_without_private_details(signal) for signal in agents.find_signals(assistant, data)]
+        score = health.score(data, signals, as_of)
+        yield stand(after=Step.SIGNAL)
+        facts = agents.Facts(data, score, signals, as_of)
+        causes = agents.find_causes(assistant, facts)
+        yield stand(causes=causes, after=Step.INVESTIGATOR)
+        draft = agents.write_brief(assistant, facts, causes)
+        yield stand(draft, causes, Step.WRITER)
+        checked = agents.check_brief(assistant, facts, draft)
+        yield stand(checked, causes, Step.CHECKER)
+        brief = _public_part(assistant, checked)
     except ai.NotAnswered:
         pass
-    else:
-        brief = _brief(assistant, data, signals, as_of)
-    return AccountResult(
-        account_id=data.account.account_id,
-        score=health.score(data, signals, as_of),
-        signals=signals,
-        brief=brief,
-        steps=assistant.steps,
-        dropped=assistant.dropped,
-    )
+    yield stand(brief)
 
 
-def _brief(assistant: ai.Assistant, data: AccountData, signals: list[Signal], as_of: date) -> Brief | None:
-    """None when a step gave no answer, or when nothing passed the checks."""
-    facts = agents.Facts(data, health.score(data, signals, as_of), signals, as_of)
-    try:
-        draft = agents.write_brief(assistant, facts, agents.find_causes(assistant, facts))
-        brief = agents.check_brief(assistant, facts, draft)
-    except ai.NotAnswered:
-        return None
+def _public_part(assistant: ai.Assistant, brief: Brief) -> Brief | None:
+    """Without private details. None when nothing is left."""
     points = [point for point in brief.points if not _is_private(point.text)]
     assistant.dropped += len(brief.points) - len(points)
     email = brief.email

@@ -84,6 +84,13 @@ def test_an_unknown_user_gets_nothing(scanned):
         alerts.email_for("nobody")
 
 
+def test_an_alert_never_carries_the_note_that_somebody_wrote(scanned):
+    access.record_action("shah", "deccan", ActionKind.DONE, "Their buyer is unhappy with us")
+    [alert] = alerts.email_for("menon").handled
+    assert alert.handled.kind is ActionKind.DONE and alert.handled.note == ""
+    assert store.actions("deccan")[0].note == "Their buyer is unhappy with us"
+
+
 # --- What it says ---
 
 

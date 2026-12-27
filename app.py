@@ -12,12 +12,12 @@ user = parts.signed_in_user()
 pages = [
     st.Page(parts.CLIENTS_PAGE, title="Clients", default=True),
     st.Page(parts.CLIENT_PAGE, title="Client", visibility="hidden"),
-    st.Page(parts.QBR_PAGE, title="Quarterly review", visibility="hidden"),
     st.Page(parts.ALERTS_PAGE, title="Alert email"),
+    st.Page(parts.REPORTS_PAGE, title="Reports"),
     st.Page(parts.DATA_PAGE, title="Data"),
     st.Page(parts.HOW_PAGE, title="How it works"),
     st.Page(parts.EVALUATION_PAGE, title="Evaluation"),
-    st.Page(parts.NEXT_PAGE, title="What's next"),
+    st.Page(parts.CASE_PAGE, title="The case"),
 ]
 # Before the sign-in the Admin page is known too, so that a link to it stays open. After it, that page
 # does not exist for anybody but an admin, and the list of clients opens instead.
@@ -25,7 +25,7 @@ if not user or parts.is_admin(user):
     pages.append(st.Page(parts.ADMIN_PAGE, title="Admin"))
 page = st.navigation(pages, position="hidden")
 if user:
-    parts.show_frame(user)
+    parts.show_frame(user, page.title)
     page.run()
 else:
     sign_in.show_page()  # in place of the page, so a link from an email still opens it afterwards

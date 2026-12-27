@@ -168,50 +168,6 @@ def show_words(client: ClientView) -> None:
             )
 
 
-def show_reasons(client: ClientView) -> None:
-    st.subheader("Why this score")
-    if not client.score:
-        st.info("There is no score yet. The records of this client are below.")
-        return
-    tracks = parts.join(
-        parts.html(
-            "<section><div><strong>{name}</strong><span>{points:.0f} of {out_of}</span></div>"
-            '<p class="k-track"><span style="width:{share:.0f}%"></span></p><p>{reason}</p></section>',
-            name=config.PART_NAMES[part.name],
-            points=part.points,
-            out_of=part.out_of,
-            share=100 * part.points / part.out_of,
-            reason=part.reason,
-        )
-        for part in client.score.parts
-    )
-    unknown = parts.join(
-        parts.html("<section><strong>Not known</strong><p>{}</p></section>", text)
-        for text in client.score.missing
-    )
-    parts.show(
-        parts.html(
-            '<div class="k-panel"><div class="k-parts" style="{}">{}{}</div></div>',
-            parts.band_style(client.score.band),
-            tracks,
-            unknown,
-        )
-    )
-    if "deals" not in {part.name for part in client.score.parts}:
-        st.caption("No open deal, so the score is made from the other parts only.")
-
-
-def show_orders(client: ClientView) -> None:
-    st.subheader("Orders per quarter")
-    average = parts.own_average(client)
-    line = "" if average is None else f". The dashed line is the client's own average before, {average:.1f}"
-    st.caption(f"In ₹ lakh{line}")
-    if not client.orders:
-        st.info("This client has no orders yet.")
-        return
-    parts.show_orders_chart(parts.last_quarters(client), parts.band_color(parts.band_of(client)), average)
-
-
 def show_open_work(client: ClientView) -> None:
     st.subheader("Open cases and deals")
     items = [
@@ -282,16 +238,17 @@ def show_side_by_side(client: ClientView, *show_parts: Callable[[ClientView], No
 def show_client(client: ClientView) -> None:
     show_top(client)
     st.page_link(
-        parts.QBR_PAGE,
-        label="Quarterly review, as page and Excel file",
+        parts.REPORTS_PAGE,
+        label="Reports: quarterly review and delivery performance, as Excel files",
         icon=":material/table_view:",
         query_params={"client": client.account_id},
     )
+    parts.show_follow_ups(client)
     show_brief(client)
     show_email(client)
-    show_side_by_side(client, show_reasons, show_words)
+    show_side_by_side(client, parts.show_reasons, show_words)
     show_actions(client)
-    show_side_by_side(client, show_orders, show_open_work, show_deliveries)
+    show_side_by_side(client, parts.show_orders, show_open_work, show_deliveries)
     st.caption(f"As of {parts.long_day(client.as_of)}. Mocked: data comes from local files, not Salesforce.")
 
 

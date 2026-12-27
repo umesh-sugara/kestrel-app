@@ -1,6 +1,7 @@
 """Pieces that more than one page needs. All our own HTML goes through `html()`, which escapes values."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import streamlit as st
 from markupsafe import Markup
 
 from kestrel import access, config
+from kestrel.followups import follow_ups
 from kestrel.schema import AlertAction, Band, ClientView, QuarterOrders, Role, Signal, Table, User
 
 ROLE_NAMES = {
@@ -18,20 +20,20 @@ ROLE_NAMES = {
     Role.ADMIN: "Admin",
 }
 CLIENTS_PAGE, CLIENT_PAGE = "kestrel/ui/clients.py", "kestrel/ui/client.py"
-QBR_PAGE, ALERTS_PAGE = "kestrel/ui/qbr.py", "kestrel/ui/alerts.py"
-ADMIN_PAGE, NEXT_PAGE = "kestrel/ui/admin.py", "kestrel/ui/whats_next.py"
+REPORTS_PAGE, ALERTS_PAGE = "kestrel/ui/reports.py", "kestrel/ui/alerts.py"
+ADMIN_PAGE, CASE_PAGE = "kestrel/ui/admin.py", "kestrel/ui/case.py"
 HOW_PAGE, EVALUATION_PAGE = "kestrel/ui/how_it_works.py", "kestrel/ui/evaluation.py"
 DATA_PAGE = "kestrel/ui/data.py"
 MENU = {
     CLIENTS_PAGE: "Clients",
     ALERTS_PAGE: "Alert email",
-    DATA_PAGE: "Data",
+    REPORTS_PAGE: "Reports",
     HOW_PAGE: "How it works",
+    DATA_PAGE: "Data",
     EVALUATION_PAGE: "Evaluation",
-    NEXT_PAGE: "What's next",
+    CASE_PAGE: "The case",
 }
 ADMIN_MENU = MENU | {ADMIN_PAGE: "Admin"}
-FILTERS = ("health", "owner")
 
 LIGHT_COLORS = (Band.ATTENTION, Band.GOOD)  # dark text is readable on these, white text is not
 
@@ -62,20 +64,22 @@ def describe(user: User) -> str:
     return f"{user.name}, {ROLE_NAMES[user.role]}{areas}"
 
 
-def show_frame(user: User) -> None:
-    """The look of the app, and the line on top of every page."""
+def show_frame(user: User, here: str) -> None:
+    """The look of the app, and the two lines on top of every page: who is signed in, and the menu.
+    `here` is the title of the open page, which the menu marks."""
     st.html(Path(__file__).with_name("style.css"))
-    for name in FILTERS:  # Streamlit forgets a filter while another page is open, unless it is set again
-        if name in st.session_state:
-            st.session_state[name] = st.session_state[name]
-    with st.container(key="frame", horizontal=True, vertical_alignment="center"):
-        show(html('<p class="k-brand">Kestrel account health</p>'))
-        with st.container(key="menu", horizontal=True, width="content"):
+    if "owner" in st.session_state:  # Streamlit forgets a filter while another page is open, unless set again
+        st.session_state["owner"] = st.session_state["owner"]
+    with st.container(key="frame", gap=None):
+        with st.container(key="brand", horizontal=True, vertical_alignment="center"):
+            show(html('<p class="k-brand">Kestrel account health</p>'))
+            show(html('<p class="k-end">{}</p>', describe(user)))
+            # Clearing everything also forgets the filters, which can hold names of clients or reps.
+            st.button("Sign out", key="sign_out", on_click=st.session_state.clear)
+        with st.container(key="menu", horizontal=True):
             for page, label in (ADMIN_MENU if is_admin(user) else MENU).items():
-                st.page_link(page, label=label)
-        show(html('<p class="k-quiet k-end">{}</p>', describe(user)))
-        # Clearing everything also forgets the filters, which can hold names of clients or reps.
-        st.button("Sign out", key="sign_out", on_click=st.session_state.clear)
+                with st.container(key="here", width="content") if label == here else nullcontext():
+                    st.page_link(page, label=label)
 
 
 def html(template: str, *values, **named) -> Markup:
@@ -117,6 +121,12 @@ def show_table(table: Table) -> None:
             table.note,
         )
     )
+
+
+def show_lines(title: str, lines: Iterable[str]) -> None:
+    st.subheader(title)
+    items = join(html("<li>{}</li>", line) for line in lines)
+    show(html('<div class="k-panel"><ul class="k-lines">{}</ul></div>', items))
 
 
 def band_of(client: ClientView) -> Band | None:
@@ -234,6 +244,17 @@ def show_orders_chart(quarters: tuple[QuarterOrders, ...], color: str, average: 
     )
 
 
+def show_orders(client: ClientView) -> None:
+    st.subheader("Orders per quarter")
+    average = own_average(client)
+    line = "" if average is None else f". The dashed line is the client's own average before, {average:.1f}"
+    st.caption(f"In ₹ lakh{line}")
+    if not client.orders:
+        st.info("This client has no orders yet.")
+        return
+    show_orders_chart(last_quarters(client), band_color(band_of(client)), average)
+
+
 def own_average(client: ClientView) -> float | None:
     """The line that the last quarter is compared with."""
     if not client.score or client.score.order_gap is None:
@@ -273,3 +294,49 @@ def columns(client: ClientView) -> Markup:
         bars=bars,
         line=line,
     )
+
+
+def show_follow_ups(client: ClientView) -> None:
+    st.subheader("Follow-ups")
+    items = join(
+        html(
+            '<li><b>{}</b><span>{}<br><span class="k-quiet">{}</span></span></li>',
+            config.DUE_NAMES[point.due],
+            point.what,
+            point.why,
+        )
+        for point in follow_ups(client)
+    )
+    show(html('<div class="k-panel"><ul class="k-reasons k-due">{}</ul></div>', items))
+
+
+def show_reasons(client: ClientView) -> None:
+    st.subheader("Why this score")
+    if not client.score:
+        st.info("There is no score yet. The records of this client are below.")
+        return
+    tracks = join(
+        html(
+            "<section><div><strong>{name}</strong><span>{points:.0f} of {out_of}</span></div>"
+            '<p class="k-track"><span style="width:{share:.0f}%"></span></p><p>{reason}</p></section>',
+            name=config.PART_NAMES[part.name],
+            points=part.points,
+            out_of=part.out_of,
+            share=100 * part.points / part.out_of,
+            reason=part.reason,
+        )
+        for part in client.score.parts
+    )
+    unknown = join(
+        html("<section><strong>Not known</strong><p>{}</p></section>", text) for text in client.score.missing
+    )
+    show(
+        html(
+            '<div class="k-panel"><div class="k-parts" style="{}">{}{}</div></div>',
+            band_style(client.score.band),
+            tracks,
+            unknown,
+        )
+    )
+    if "deals" not in {part.name for part in client.score.parts}:
+        st.caption("No open deal, so the score is made from the other parts only.")

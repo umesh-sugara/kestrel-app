@@ -1,4 +1,4 @@
-"""The words on the cards of the two flow charts. Fixed text for everybody, with no words of a client.
+"""The words on the cards of the three flow charts. Fixed text for everybody, with no words of a client.
 
 The cards stand in the order of the story. `step` is the name of the shape in the SVG file.
 """
@@ -15,6 +15,10 @@ KINDS = {
     "guard": "Protects data",
     "saved": "Kept in the database",
     "person": "A person decides",
+    "system": "A system that Kestrel already has",
+    "built": "What works today",
+    "problem": "A problem of Kestrel",
+    "ml": "Machine learning and AI",
 }
 
 
@@ -31,7 +35,76 @@ class Card:
 
 
 def scan_and_pages() -> list[Card]:
-    return [*_reading(), *_explaining(), *_saving(), *_by_day()]
+    return [*_systems(), *_reading(), *_explaining(), *_saving(), *_by_day()]
+
+
+def _systems() -> list[Card]:
+    return [
+        Card(
+            "outlook",
+            "system",
+            "Microsoft Outlook",
+            "Emails and meetings with clients. The reps work here all day.",
+            (
+                "A rep logs an email in Salesforce, as today. The app reads only those emails.",
+                "No mailbox is opened. That keeps private mail out, and IT has less to approve.",
+                "In a later phase Salesforce can log emails and meetings by itself.",
+            ),
+            ("Reps who log their emails. Many do not, so missing contact is shown as a gap.",),
+            demo="Mocked: the emails lie in a local file, as if they were logged in Salesforce.",
+        ),
+        Card(
+            "salesforce",
+            "system",
+            "Salesforce Sales Cloud",
+            "The main source: clients, contacts, open deals, activities and support cases.",
+            (
+                "Each night the app asks the normal Salesforce API for what is new.",
+                "Its user can only read, so the app cannot change anything there.",
+                "Areas and owners come along. They decide who may see which client.",
+            ),
+            ("An integration user from IT, with read access to these objects only",),
+            demo="Mocked: local files with the clients, deals, cases and notes of the case study.",
+        ),
+        Card(
+            "quoting",
+            "system",
+            "In-house quoting tool",
+            "It has the quotes and the order history. The fall of the orders is found here.",
+            (
+                "The tool already writes a CSV file every night. The app reads that file.",
+                "The tool itself is not changed, so nobody has to build an API first.",
+                "A file with a wrong or missing column stops the scan, and the last good scan stays.",
+            ),
+            ("The nightly file in a storage folder in Kestrel's AWS account",),
+            demo="Mocked: a local CSV file with the orders of four quarters.",
+        ),
+        Card(
+            "slack",
+            "system",
+            "Slack",
+            "Internal chat. There are no talks with clients in it, so the app reads nothing.",
+            (
+                "What nobody needs is not read. Private chat stays private.",
+                "Slack is a way out: the morning alert can arrive here instead of in Outlook.",
+            ),
+            ("A choice of the sales team: alert in Outlook or in Slack",),
+            demo="Mocked: Slack is not connected.",
+        ),
+        Card(
+            "mvp",
+            "built",
+            "The dotted frame: built now",
+            "Everything inside the frame works in this demo. You can run it with one click above the chart.",
+            (
+                "The scan, all checks, the pages, the alert preview and the Excel files are real code.",
+                "Outside the frame are the systems of Kestrel. Local files stand in for them.",
+                "Kestrel's other problems use the same base. They stand on the tab “Plan by phase”.",
+            ),
+            ("For real data: a review by IT, and Kestrel's own AWS account",),
+            demo="Mocked: records, sign-in and sending. The Data page says where each record comes from.",
+        ),
+    ]
 
 
 def _reading() -> list[Card]:
@@ -55,7 +128,8 @@ def _reading() -> list[Card]:
                 "An AI service that is ready. Without one, every client still gets a score from the numbers.",
             ),
             "scan.py",
-            "Mocked: an admin starts it with a button. In the real product it runs every night by itself.",
+            "Mocked: an admin starts it with a button, or you run one client above. In the real product it "
+            "runs every night by itself.",
         ),
         Card(
             "read",
@@ -75,10 +149,11 @@ def _reading() -> list[Card]:
         Card(
             "clean",
             "guard",
-            "Remove phone and email",
+            "Remove contacts and prices",
             "The first protection. It works before any AI sees a text.",
             (
                 "Phone numbers, email addresses and names on services like Skype are taken out of the texts.",
+                f"So is a price list: from {config.PRICE_LIST_FROM} item prices in one text, all prices go.",
                 "Names of people and companies stay, because the explanation needs them.",
             ),
             ("Fixed rules in code. No AI is asked what is private.",),
@@ -179,7 +254,9 @@ def _explaining() -> list[Card]:
             (
                 f"It writes a short summary: {sections}.",
                 "It writes a draft of an email to the client.",
-                "A draft with a promise, a discount or our internal words is dropped as a whole.",
+                "A draft with words such as discount, promise or guarantee, or with our internal words, is "
+                "dropped "
+                "as a whole.",
             ),
             ("The reasons from the Investigator", "Score, health and the records of this client"),
             "agents.py",
@@ -289,6 +366,18 @@ def _by_day() -> list[Card]:
     days = config.QUIET_DAYS_AFTER
     return [
         Card(
+            "entra",
+            "system",
+            "Microsoft Entra ID",
+            "The normal sign-in of all staff. There is no new password.",
+            (
+                "Entra ID says who the person is. The app looks up the role and the area.",
+                "Who leaves Kestrel loses the access at once, together with everything else.",
+            ),
+            ("The app registered in Entra ID by IT",),
+            demo="Mocked: you pick a user from a list.",
+        ),
+        Card(
             "sign_in",
             "code",
             "By day: sign in",
@@ -333,7 +422,8 @@ def _by_day() -> list[Card]:
             "The first page. It answers: whom do I call first today?",
             (
                 "The worst health stands on top, then who lost the most orders, then the nearest renewal.",
-                "Each card gives the reason and the next step.",
+                "Each row has the reason and the next step, also for a client that is doing well.",
+                "A click on a row opens the follow-ups, the orders and the reasons.",
             ),
             ("The saved scan", "The clients that this person may see"),
         ),
@@ -351,6 +441,18 @@ def _by_day() -> list[Card]:
             "Mocked: the app only shows a preview. Nothing is sent.",
         ),
         Card(
+            "alert_out",
+            "system",
+            "Outlook or Slack",
+            "The alert comes to the place where the rep already works.",
+            (
+                "One message in the morning, and none on a day without news.",
+                "A link opens the client in the app, after the normal sign-in.",
+            ),
+            ("One choice for the whole team: email or Slack", "An address to send from, given by IT"),
+            demo="Mocked: neither of them is connected. The page “Alert email” shows the message.",
+        ),
+        Card(
             "client",
             "code",
             "One client",
@@ -364,16 +466,28 @@ def _by_day() -> list[Card]:
         Card(
             "review",
             "code",
-            "Quarterly review in Excel",
-            "Two ready files for the quarterly meeting, each made with one click.",
+            "Reports in Excel",
+            "Ready files for the quarterly meeting, each made with one click.",
             (
-                "The file for the client has orders, deliveries, cases and next steps.",
-                "It has no score, no signs and no internal notes. Code writes its text, not AI.",
-                "The file for us has the score and the reasons as well.",
+                "For the client: the quarterly review and a report about the deliveries.",
+                "They have no score, no signs and no internal notes. Code writes the text, not AI.",
+                "For us: the same review with the score and the reasons, and a list of all clients.",
             ),
             ("The saved scan", "The records of this client"),
             "qbr.py",
             "Mocked: the layout is our own sample. Kestrel's layout takes its place.",
+        ),
+        Card(
+            "sheets",
+            "system",
+            "Excel or Google Sheets",
+            "The rep opens the file, reads it and sends it to the client.",
+            (
+                "The files are normal Excel files. Google Sheets opens them too.",
+                "Nothing goes to a client before a rep has read it.",
+            ),
+            ("A rep who reads the file first",),
+            demo="Mocked: you download the file here. Nothing is sent.",
         ),
         Card(
             "decide",
@@ -398,6 +512,18 @@ def _by_day() -> list[Card]:
             ),
             ("A finished run of all four AI steps", "A person who reads it"),
             demo="Mocked: nothing is sent. In the real product the rep approves it, and Outlook sends it.",
+        ),
+        Card(
+            "outlook_out",
+            "system",
+            "Microsoft Outlook",
+            "The email goes out from the rep's own mailbox, after the rep has read it.",
+            (
+                "The draft opens in Outlook. The rep changes it and presses Send.",
+                "The app has no right to send anything to a client.",
+            ),
+            ("The click of the rep that the draft was checked",),
+            demo="Mocked: Outlook is not connected. You can copy the draft.",
         ),
         Card(
             "answer",
@@ -593,5 +719,332 @@ def one_ai_step() -> list[Card]:
             ),
             ("Every call, also a failed one",),
             "ai.py",
+        ),
+    ]
+
+
+def plan_by_phase() -> list[Card]:
+    return [*_now(), *_make_it_real(), *_gate(), *_calls(), *_forecast(), *_offers()]
+
+
+def _now() -> list[Card]:
+    return [
+        Card(
+            "now_problem",
+            "problem",
+            "Key accounts leave without warning",
+            "Two accounts worth ₹3.2 crore a year were lost. The signs were there for months, in different "
+            "systems.",
+            (
+                "A quarterly review needs the same joined view of a client, and takes half a day.",
+                "So one build helps with two problems.",
+            ),
+            ("This comes first because the data is already there, and the loss is large.",),
+        ),
+        Card(
+            "now_data",
+            "system",
+            "Salesforce and the quoting tool",
+            "Notes, logged emails, support cases and open deals come from Salesforce. Orders come from the "
+            "quoting tool.",
+            (
+                "Each night the app puts them together for each client.",
+                "The tab “Workflow” shows every step of it.",
+            ),
+            ("In this demo local files stand in for both systems.",),
+        ),
+        Card(
+            "now_work",
+            "ai",
+            "Code gives the score, AI explains it",
+            "Code counts orders, cases and late deals. AI reads the texts, finds the reasons and drafts an "
+            "email.",
+            (
+                "Every sentence of AI is checked against the records, or it is dropped.",
+                "The same run fills the quarterly review as an Excel file.",
+            ),
+            ("Works today. Run one client on the tab “Workflow” to see it.",),
+        ),
+        Card(
+            "now_person",
+            "person",
+            "The rep calls the client",
+            "One client, one reason, one next step. The rep decides what to do and answers the alert.",
+            (
+                "The alert comes to Outlook or Slack, where the rep already is.",
+                "“The alert is wrong” is an answer too. After the pilot these answers help to set the "
+                "points.",
+            ),
+            ("In this demo the alert is a preview. Nothing is sent.",),
+        ),
+    ]
+
+
+def _make_it_real() -> list[Card]:
+    return [
+        Card(
+            "real_problem",
+            "problem",
+            "The demo runs on local files",
+            "It shows that the idea works. It cannot help a rep before it reads the real systems.",
+            (
+                "Two weeks before any rep uses it, the score is tested on two years of past data.",
+                "It has to warn at least 60 days before the two lost accounts left.",
+            ),
+            ("Two years of orders and cases, and the names and dates of the lost accounts",),
+        ),
+        Card(
+            "real_data",
+            "system",
+            "Salesforce API, and the CSV in S3",
+            "The two local files are replaced by the two real sources. Only one module of the code changes.",
+            (
+                "Salesforce: a user that can only read, asked once a night.",
+                "Quoting tool: its nightly CSV file is copied to a storage folder in S3. The job starts "
+                "when it has arrived.",
+            ),
+            ("IT creates the Salesforce user and the storage folder.",),
+        ),
+        Card(
+            "real_work",
+            "ai",
+            "The same app, in Kestrel's own AWS account",
+            "The rules stay the same. What was mocked is replaced.",
+            (
+                "AI runs on Amazon Bedrock inside the account, so no text goes to a public AI service.",
+                "Postgres keeps the scans and the answers to alerts.",
+                "Everybody signs in with the Microsoft account they already have, through Entra ID.",
+            ),
+            ("A security test by IT: nobody may see a client that is not theirs.",),
+        ),
+        Card(
+            "real_person",
+            "person",
+            "10 reps try it for 90 days",
+            "One region, about 80 key clients. Every answer to an alert tells us if it was right.",
+            (
+                "Two of the ten should be reps who dislike new tools.",
+                "The manager uses the same list in the weekly meeting.",
+            ),
+            ("One short training, on their own clients",),
+        ),
+        Card(
+            "dates_problem",
+            "problem",
+            "4 of 10 open deals have a past close date",
+            "Reps rarely change stage and date. Any forecast on this data would be wrong, with AI or "
+            "without.",
+            ("So the data is cleaned first, and the forecast comes later.",),
+            ("Nothing new to buy. It can start in the same weeks as the pilot.",),
+        ),
+        Card(
+            "dates_data",
+            "system",
+            "Open deals in Salesforce",
+            "Close date, stage, amount and owner. All of it is there already.",
+            ("A saved Salesforce report finds the open deals with a past date.",),
+            ("One hour of a Salesforce admin, our estimate",),
+        ),
+        Card(
+            "dates_work",
+            "code",
+            "A rule and a list, no AI",
+            "A validation rule in Salesforce: an open deal cannot be saved with a close date in the past.",
+            (
+                "The rule only works when somebody saves the deal. Old deals stay as they are.",
+                "So each manager also gets a weekly list of the deals with a past date.",
+            ),
+            ("A Salesforce admin sets up both. No new software.",),
+        ),
+        Card(
+            "dates_person",
+            "person",
+            "The rep corrects the date",
+            "Only the rep knows when the client will really decide.",
+            (
+                "The list comes to Outlook every Monday, before the forecast call.",
+                "Solved when at most 1 of 20 open deals has a past date, for two quarters.",
+            ),
+            ("Managers who ask for it every week",),
+        ),
+    ]
+
+
+def _gate() -> list[Card]:
+    return [
+        Card(
+            "gate",
+            "person",
+            "Do the reps use it?",
+            "The last sales tool was dead after two months. So nothing more is built before this answer.",
+            (
+                "Yes: in the third month 7 of 10 reps open it every week, and at most 1 of 5 alerts is "
+                "wrong.",
+                "No: fewer than half open it in the second month, or somebody sees a client that is not "
+                "theirs.",
+            ),
+            ("Limits that Priya agrees to before the pilot starts",),
+        ),
+        Card(
+            "stop",
+            "person",
+            "Change it, or stop",
+            "A stop after 90 days with 10 reps is cheap. A tool for 120 reps that nobody opens is not.",
+            (
+                "We ask the ten reps why, and change one thing.",
+                "If that does not help, Kestrel keeps the rule for close dates and the Excel review, and "
+                "stops the rest.",
+            ),
+            ("An honest look at the numbers, together with Priya",),
+        ),
+    ]
+
+
+def _calls() -> list[Card]:
+    return [
+        Card(
+            "calls_problem",
+            "problem",
+            "Calls are not logged",
+            "Reps do not like typing after a meeting, so half of the history is only in people's heads.",
+            (
+                "The health score is weaker without notes: “not enough data”.",
+                "When somebody leaves, their history leaves too.",
+            ),
+            ("Reps who already get something back from the app. That is why this comes second.",),
+        ),
+        Card(
+            "calls_data",
+            "system",
+            "Outlook calendar and emails",
+            "Outlook already knows when a rep met a client. Nobody has to type that again.",
+            (
+                "Salesforce can log emails and meetings by itself. The feature is called Einstein Activity "
+                "Capture.",
+                "Its standard version is for up to 100 users, and Kestrel has 120 reps. We have to ask what "
+                "is licensed.",
+            ),
+            ("A yes from IT to connect the mailboxes of the reps",),
+        ),
+        Card(
+            "calls_work",
+            "ai",
+            "AI makes a clean note from two lines",
+            "After a meeting a message in Slack asks: what did you agree, and what is next? Two lines, or a "
+            "voice message.",
+            (
+                "Code takes out phone numbers and prices first. Then AI writes the note in the form of "
+                "Salesforce.",
+                "AI adds nothing that the rep did not say. The same checks as today.",
+            ),
+            ("A small Slack app, and the AI steps of today",),
+        ),
+        Card(
+            "calls_person",
+            "person",
+            "The rep says yes",
+            "The rep reads the note in Slack and clicks once. Only then it is saved in Salesforce.",
+            (
+                "This is the first time the app writes to Salesforce, so it gets its own right for notes "
+                "only.",
+                "Solved when 8 of 10 meetings with key clients have a note within two days.",
+            ),
+            ("A second review by IT, because of the right to write",),
+        ),
+    ]
+
+
+def _forecast() -> list[Card]:
+    return [
+        Card(
+            "forecast_problem",
+            "problem",
+            "The numbers in Salesforce are fiction",
+            "Priya says it, and wants the real number. It is a real problem, but it cannot be the first one.",
+            ("A model that learns from wrong dates gives wrong numbers, and says them with confidence.",),
+            ("Two quarters with clean close dates, from phase 1",),
+        ),
+        Card(
+            "forecast_data",
+            "system",
+            "History of deals and orders",
+            "Salesforce keeps every change of stage, amount and close date. The quoting tool has the orders.",
+            (
+                "For each closed deal we know: size, age, how often the date was moved, and if it was won.",
+                "The health of the client is one more sign, and it is there already.",
+            ),
+            ("A few hundred closed deals, won and lost. With fewer, a simple average is the better answer.",),
+        ),
+        Card(
+            "forecast_work",
+            "ml",
+            "A model gives a range, AI explains it",
+            "Machine learning works out how likely each open deal is, and when it will close. Not a "
+            "language model.",
+            (
+                "The sum is a range, for example ₹4 to 5 crore, not one number that looks exact.",
+                "AI only writes down what changed since last week, and why.",
+                "It goes live only if it beats the forecast of the managers on past quarters.",
+            ),
+            ("SageMaker or plain Python in the same AWS account, as the AI Engineer decides",),
+        ),
+        Card(
+            "forecast_person",
+            "person",
+            "The manager sets the number",
+            "The model proposes, the manager decides, and both numbers are kept.",
+            (
+                "It comes to Outlook on Monday morning, before the forecast call.",
+                "Solved when it is at most 10% away from the real result, two quarters in a row.",
+            ),
+            ("A forecast call that starts with the list of deals that changed",),
+        ),
+    ]
+
+
+def _offers() -> list[Card]:
+    return [
+        Card(
+            "offers_problem",
+            "problem",
+            "Reps type proposals by hand",
+            "AI that writes proposals would save time. It also touches prices, so it comes last.",
+            (
+                "A price list has already ended up in a public chatbot.",
+                "A wrong price in a proposal costs more than an hour of typing.",
+            ),
+            ("Trust in the app, from the phases before",),
+        ),
+        Card(
+            "offers_data",
+            "system",
+            "Quoting tool and Salesforce",
+            "The approved quote has the prices. Salesforce knows what the client needs.",
+            ("The quoting tool stays the only place where a price is made.",),
+            ("A way to read one quote from the quoting tool. Today it only writes a file at night.",),
+        ),
+        Card(
+            "offers_work",
+            "ai",
+            "AI writes text, code adds the prices",
+            "AI gets the need of the client and leaves a gap where a price belongs. Code fills it from the "
+            "quote.",
+            (
+                "So AI never sees a price list, and it cannot offer a discount.",
+                "Text blocks come from proposals that Kestrel has approved.",
+            ),
+            ("A template, and about 20 good proposals of the past",),
+        ),
+        Card(
+            "offers_person",
+            "person",
+            "A manager approves, the rep sends",
+            "Nobody sends what nobody has read.",
+            (
+                "The rep corrects the draft, and a manager approves it.",
+                "It goes out from the Outlook of the rep, and a copy is logged in Salesforce.",
+                "Solved when a proposal takes half the time of today, measured before and after.",
+            ),
+            ("The rules of Kestrel: who may approve which amount",),
         ),
     ]
